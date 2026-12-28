@@ -1,6 +1,6 @@
 // Titik online di avatar halaman Member (ala Facebook): hijau bila pemilik
 // akun sedang membuka panel (panelActive), tidak ada bila tidak aktif —
-// realtime tiap 15 detik lewat polling daftar member. Hanya halaman Member
+// realtime tiap 5 detik lewat polling daftar member. Hanya halaman Member
 // (loadAdminUsers); kartu Kontrol Bot tidak ikut berubah.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,7 +59,7 @@ test('CSS titik online Member: hijau FB, cincin latar, ukuran ikut avatar', asyn
 
 test('titik online Member diperbarui realtime lewat polling daftar member', async () => {
   const js = await read('public/app.js');
-  assert.match(js, /adminUsersTimer = setInterval\(\(\) => \{[\s\S]*?void loadAdminUsers\(\);[\s\S]*?\}, 15000\)/, 'daftar member harus dimuat ulang tiap 15 detik');
+  assert.match(js, /adminUsersTimer = setInterval\(\(\) => \{[\s\S]*?void loadAdminUsers\(\);[\s\S]*?\}, 5000\)/, 'daftar member harus dimuat ulang tiap 5 detik');
   assert.ok(js.includes('startAdminUsersPolling();'), 'polling daftar member harus jalan setelah login');
   assert.ok(js.includes("text: user.panelActive ? 'Pemilik · Online' : 'Pemilik · Tidak aktif'"), 'chip status pemilik harus tetap memakai panelActive yang sama dengan titik');
 });

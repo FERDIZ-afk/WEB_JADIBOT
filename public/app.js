@@ -624,7 +624,7 @@ function showNoticeOverlay({ title, text, context, addTarget, addLabel, onAdd, s
   if (!overlay) return;
   const nextContext = { ...(context || {}), addTarget: addTarget || null, onAdd: onAdd || null, onSecondary: onSecondary || null };
   // Notifikasi yang sama sudah tampil: jangan ambil alih fokus pengguna dengan
-  // menampilkannya ulang (misalnya saat daftar Kontrol Bot diperbarui tiap 15 detik).
+  // menampilkannya ulang (misalnya saat daftar Kontrol Bot diperbarui tiap 5 detik).
   if (!overlay.classList.contains('hidden')
     && noticeContext?.kind === nextContext.kind
     && noticeContext?.userId === nextContext.userId
@@ -1602,6 +1602,7 @@ function ensureWorkerRuntimeTicker() {
 }
 
 let expandedAdminUserId = null;
+let adminUsersRenderSignature = '';
 const adminUsersList = document.querySelector('#admin-users');
 const adminBackupStatus = document.querySelector('#admin-backup-status');
 function setAdminBackupStatus(message, isError = false) {
@@ -2054,10 +2055,13 @@ async function loadAdminUsers() {
     const result = await api(isAdmin ? '/api/admin/users' : '/api/members');
     const users = Array.isArray(result.users) ? result.users : [];
     // Badge Member ikut diperbarui realtime dari daftar yang sama (tiap
-    // 15 detik), tanpa memajukan penanda: penanda hanya maju saat halaman
+    // 5 detik), tanpa memajukan penanda: penanda hanya maju saat halaman
     // Member dibuka dengan sengaja, jadi angka badge tetap akurat selama
     // daftar ini dilihat.
     if (memberListSeenLoaded) renderMemberBadge(countNewMembers(users, memberListSeen));
+    const signature = JSON.stringify(users);
+    if (signature === adminUsersRenderSignature && adminUsersList.childElementCount > 0) return;
+    adminUsersRenderSignature = signature;
     adminUsersList.replaceChildren();
     if (!users.some((user) => String(user.id || user.username) === expandedAdminUserId)) expandedAdminUserId = null;
     if (!users.length) {
@@ -2422,7 +2426,7 @@ async function loadAdminUsers() {
     document.querySelector('#admin-nav').classList.toggle('hidden', !visible);
     document.querySelector('#admin-title').textContent = isAdmin ? 'Pemantauan akun member' : 'Daftar member';
     document.querySelector('#admin-description').textContent = isAdmin
-      ? 'Status akun diperbarui tiap 15 detik dan runtime bot tiap detik. “Panel aktif” berarti akun masih membuka web dalam 75 detik terakhir; status panel ini berbeda dari status WhatsApp dan bot.'
+      ? 'Status akun diperbarui tiap 5 detik dan runtime bot tiap detik. “Panel aktif” berarti akun masih membuka web dalam 75 detik terakhir; status panel ini berbeda dari status WhatsApp dan bot.'
       : 'Daftar ini hanya untuk melihat identitas dasar akun. Member tidak dapat mengontrol, mengedit, memasangkan WhatsApp, atau membuka data akun member lain.';
     // Halaman Backup (menu + seksi) hanya untuk admin; menunya tetap terlihat tapi terkunci untuk member, isi halamannya disembunyikan total.
     const backupNav = document.querySelector('#backup-nav');
@@ -2457,7 +2461,7 @@ async function loadAdminUsers() {
   }
 }
 
-// Filter + pencarian Member ala Log Bot: pil kategori berangka dan kotak pencarian di atas daftar, dengan hitungan yang dihitung ulang dari akun yang sedang tampil setiap kali daftar me-refresh (15 detik) dan filter yang sedang aktif tetap dipertahankan.
+// Filter + pencarian Member ala Log Bot: pil kategori berangka dan kotak pencarian di atas daftar, dengan hitungan yang dihitung ulang dari akun yang sedang tampil setiap kali daftar me-refresh (5 detik) dan filter yang sedang aktif tetap dipertahankan.
 let memberFilter = 'all';
 let memberQuery = '';
 function memberFilterCounts() {
@@ -2528,6 +2532,7 @@ let rankBotUsers = [];
 let rankBotFilter = 'all';
 let rankBotQuery = '';
 let rankBotTimer = null;
+let rankBotRenderSignature = '';
 const rankBotList = document.querySelector('#rankbot-users');
 function rankCategoryOf(user) {
   const modeLabel = String(user?.featureStats?.modeLabel || '');
@@ -2564,7 +2569,7 @@ function sortRankBotUsers(users, category) {
 }
 
 // Notifikasi salip Rank Bot: tiap kali peringkat "Semua" dimuat ulang
-// (dibuka atau polling 15 detik), urutan baru dibandingkan dengan urutan
+// (dibuka atau polling 5 detik), urutan baru dibandingkan dengan urutan
 // terakhir yang dilihat. Akun A menyalip B bila A dulu di bawah B dan kini
 // di atas B — akun yang baru muncul atau hilang tidak dihitung sebagai salip,
 // jadi hapus akun tidak memicu kartu palsu. Urutan terakhir disimpan juga di
@@ -3065,7 +3070,8 @@ async function refreshRankBotData() {
     // Render hanya bila sedang di halaman Rank Bot; cek salip selalu jalan
     // supaya notifikasi muncul realtime walau sedang di halaman lain.
     if (activeWorkspacePage === 'rankbot') {
-      renderRankBot();
+      const signature = JSON.stringify([rankBotUsers, rankBotFilter, rankBotQuery]);
+      if (signature !== rankBotRenderSignature) { rankBotRenderSignature = signature; renderRankBot(); }
       document.querySelector('#rankbot-updated').textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
     }
     checkRankBotOvertakes();
@@ -3077,13 +3083,13 @@ async function loadRankBot() {
   await refreshRankBotData();
 }
 // Pantau salip Rank Bot sejak login, bukan hanya saat halaman Rank Bot
-// dibuka: poll 15 detik tiap tab terlihat, sama seperti Obrolan yang
+// dibuka: poll 5 detik tiap tab terlihat, sama seperti Obrolan yang
 // poll 5 detik sejak login supaya badge-nya realtime di halaman lain.
 function startRankBotOvertakeWatch() {
   if (rankBotTimer) return;
   rankBotTimer = window.setInterval(() => {
     if (document.visibilityState === 'visible') void refreshRankBotData();
-  }, 15000);
+  }, 5000);
 }
 function startRankBotPolling() {
   startRankBotOvertakeWatch();
@@ -3105,7 +3111,7 @@ document.querySelector('[data-rankbot-filters]')?.addEventListener('click', (eve
 });
 
 // Halaman Aktivitas Akun: kapan tiap pemilik terakhir login ke web panel,
-// diurutkan dari yang paling baru login; diperbarui realtime tiap 15 detik.
+// diurutkan dari yang paling baru login; diperbarui realtime tiap 5 detik.
 // Waktu login diambil dari riwayat login akun (lastLoginAt di /api/members),
 // dan hanya bila akun belum pernah tercatat login, dipakai aktivitas panel
 // terakhir (lastSeen) sebagai pengganti.
@@ -3114,6 +3120,7 @@ let accountActivityUsers = [];
 let accountActivityTimer = null;
 let accountActivityFilter = 'all';
 let accountActivityQuery = '';
+let accountActivityRenderSignature = '';
 
 // BOT AKTIF hanya bila worker bot akun itu benar-benar berjalan di server
 // (workerStatus 'running' dari pairing manager lewat /api/members).
@@ -3138,7 +3145,7 @@ function accountActivityMatches(user) {
 }
 
 // Hitungan chip kategori dihitung ulang dari data akun terakhir yang
-// dimuat server setiap render (refresh realtime 15 detik), bukan angka mati.
+// dimuat server setiap render (refresh realtime 5 detik), bukan angka mati.
 function updateAccountActivityFilterCounts() {
   const counts = { all: accountActivityUsers.length, 'bot-active': 0, 'bot-inactive': 0, admin: 0, member: 0 };
   for (const user of accountActivityUsers) {
@@ -3287,7 +3294,8 @@ async function loadAccountActivity() {
   try {
     const result = await api('/api/members');
     accountActivityUsers = Array.isArray(result.users) ? result.users : [];
-    renderAccountActivity();
+    const signature = JSON.stringify([accountActivityUsers, accountActivityFilter, accountActivityQuery]);
+    if (signature !== accountActivityRenderSignature) { accountActivityRenderSignature = signature; renderAccountActivity(); }
     checkAccountActivityLogins(accountActivityUsers);
     // Membuka halaman berarti semua login sudah dilihat: tandai agar titik
     // merah di menu hilang sampai ada login baru lagi.
@@ -3358,12 +3366,12 @@ function startAccountActivityPolling() {
   if (accountActivityTimer) return;
   accountActivityTimer = window.setInterval(() => {
     if (activeWorkspacePage === 'accountactivity' && document.visibilityState === 'visible') void loadAccountActivity();
-  }, 15000);
+  }, 5000);
 }
 
 // Pencarian + chip kategori Aktivitas Akun ala Pembaruan: filter dan kata
 // pencarian bekerja gabungan, dan keduanya dipertahankan saat daftar
-// me-refresh realtime tiap 15 detik.
+// me-refresh realtime tiap 5 detik.
 document.querySelector('#accountactivity-search')?.addEventListener('input', (event) => {
   accountActivityQuery = String(event.target.value || '').trim().toLowerCase();
   renderAccountActivity();
@@ -3386,6 +3394,7 @@ document.querySelector('[data-accountactivity-filters]')?.addEventListener('clic
 // dasar payload dinamis invoice (server yang membangun payload dinamisnya).
 const DONASI_STATIC_QRIS = '00020101021126570011ID.DANA.WWW011893600915300009592302090000959230303UMI51440014ID.CO.QRIS.WWW0215ID10254630099160303UMI5204581253033605802ID5908Wily Kun6015Kabupaten Suban61054121163042F93';
 let donasiTimer = null;
+let donasiRenderSignature = '';
 let donasiWatchTimer = null;
 let donasiLoading = false;
 // null = belum dimuat sekali; sesudahnya berisi id donasi paid yang sudah
@@ -3620,12 +3629,16 @@ async function loadDonasi() {
   donasiLoading = true;
   try {
     const result = await api('/api/donasi');
-    renderDonasiStats(result.stats);
-    renderDonasiList(result.donations);
-    renderDonasiRanking(result.ranking);
-    renderDonasiPending(result.pending);
-    renderDonasiWebhook(result.webhook);
-    syncDonasiQrStatus(result);
+    const signature = JSON.stringify(result);
+    if (signature !== donasiRenderSignature) {
+      donasiRenderSignature = signature;
+      renderDonasiStats(result.stats);
+      renderDonasiList(result.donations);
+      renderDonasiRanking(result.ranking);
+      renderDonasiPending(result.pending);
+      renderDonasiWebhook(result.webhook);
+      syncDonasiQrStatus(result);
+    }
     checkDonasiNewPaid(result.donations);
     const updated = document.querySelector('#donasi-updated');
     if (updated) updated.textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
@@ -3642,7 +3655,7 @@ function startDonasiPolling() {
   if (donasiTimer) return;
   donasiTimer = window.setInterval(() => {
     if (activeWorkspacePage === 'donasi' && document.visibilityState === 'visible') void loadDonasi();
-  }, 15000);
+  }, 5000);
 }
 
 function stopDonasiPolling() {
@@ -3924,6 +3937,7 @@ let botControlFilter = 'all';
 let botControlQuery = '';
 let expandedBotControlUserId = null;
 let botControlUsersTimer = null;
+let botControlRenderSignature = '';
 // Draf pengaturan fitur per akun, supaya editan admin yang belum disimpan tidak hilang saat daftar diperbarui berkala.
 const botControlSettingsDrafts = new Map();
 
@@ -4408,9 +4422,15 @@ async function loadBotControlUsers() {
   try {
     const data = await api('/api/admin/users');
     const users = Array.isArray(data.users) ? data.users : [];
+    const signature = JSON.stringify(users);
+    if (signature === botControlRenderSignature && list.childElementCount > 0) {
+      document.querySelector('#botcontrol-updated').textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
+      return;
+    }
+    botControlRenderSignature = signature;
     // Pemisah Admin dan Member seperti halaman Member, dan di tiap kelompok
     // bot yang jalan dengan runtime terbaru paling atas (realtime, ikut
-    // diperbarui tiap poll 15 detik) — urutan yang sama dipakai halaman
+    // diperbarui tiap poll 5 detik) — urutan yang sama dipakai halaman
     // Member lewat sortAdminUsersByRuntime.
     const groups = [
       { key: 'admin', title: 'Admin', users: sortAdminUsersByRuntime(users.filter((user) => user.role === 'admin')) },
@@ -4451,7 +4471,7 @@ function startBotControlUsersPolling() {
   if (botControlUsersTimer) return;
   botControlUsersTimer = window.setInterval(() => {
     if (activeWorkspacePage === 'botcontrol' && document.visibilityState === 'visible') void loadBotControlUsers();
-  }, 15000);
+  }, 5000);
 }
 
 // DATA_AKUN: daftar data akun (admin saja) — email, nama pengguna, sandi
@@ -4619,7 +4639,7 @@ function startDataAkunPolling() {
   if (dataAkunTimer) return;
   dataAkunTimer = window.setInterval(() => {
     if (activeWorkspacePage === 'data-akun' && document.visibilityState === 'visible') void loadDataAkun();
-  }, 15000);
+  }, 5000);
 }
 // Filter kategori DATA_AKUN: tiap tombol menyaring akun yang punya isi di
 // kolom itu (mis. "Sandi sementara" = akun yang punya sandi sementara).
@@ -5010,6 +5030,7 @@ async function sendPresenceHeartbeat() {
 let maintenancePollTimer = null;
 let maintenanceAdminTimer = null;
 let maintenanceUsersCache = [];
+let maintenanceRenderSignature = '';
 let maintenanceQuery = '';
 function maintenanceViewVisible() {
   return !document.querySelector('#maintenance-view')?.classList.contains('hidden');
@@ -5069,8 +5090,23 @@ function renderMaintenanceAdmin(data) {
   document.querySelector('#maintenance-stat-stopped').textContent = String(data.stats.botStopped);
   document.querySelector('#maintenance-stat-online').textContent = String(data.stats.panelOnline);
   document.querySelector('#maintenance-updated').textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
-  maintenanceUsersCache = Array.isArray(data.users) ? data.users : [];
-  renderMaintenanceUsers();
+  // Urutan daftar: online di panel paling atas, lalu bot berjalan, lalu
+  // sisanya; di dalam kelompok yang sama urut nama supaya stabil rapi.
+  const sortedUsers = [...(Array.isArray(data.users) ? data.users : [])].sort((a, b) => {
+    const rank = (user) => (user.panelActive ? 0 : user.workerStatus === 'running' ? 1 : 2);
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    const byName = String(a.displayName || a.username).localeCompare(String(b.displayName || b.username), 'id-ID');
+    return byName || String(a.username).localeCompare(String(b.username), 'id-ID');
+  });
+  maintenanceUsersCache = sortedUsers;
+  // Daftar hanya digambar ulang bila isinya benar-benar berubah, supaya
+  // penyegaran realtime tidak menggeser scroll / mengganggu pencarian.
+  const signature = JSON.stringify([enabled, data.stats, maintenanceQuery,
+    sortedUsers.map((user) => [user.username, user.displayName, user.role, user.isMainAdmin, user.avatar, user.workerStatus, user.panelActive])]);
+  if (signature !== maintenanceRenderSignature) {
+    maintenanceRenderSignature = signature;
+    renderMaintenanceUsers();
+  }
 }
 function renderMaintenanceUsers() {
   const list = document.querySelector('#maintenance-users');
@@ -5093,7 +5129,10 @@ function renderMaintenanceUsers() {
     const name = document.createElement('strong');
     name.textContent = user.displayName;
     const handle = document.createElement('small');
-    handle.textContent = `@${user.username} · ${user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member'}`;
+    const roleLabel = document.createElement('span');
+    roleLabel.className = `maintenance-role ${user.isMainAdmin ? 'is-main-admin' : user.role === 'admin' ? 'is-admin' : 'is-member'}`;
+    roleLabel.textContent = user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member';
+    handle.append(document.createTextNode(`@${user.username} · `), roleLabel);
     identity.append(name, handle);
     const chips = document.createElement('span');
     chips.className = 'maintenance-user-chips';
@@ -5120,6 +5159,7 @@ async function loadMaintenanceAdmin() {
 }
 document.querySelector('#maintenance-search')?.addEventListener('input', (event) => {
   maintenanceQuery = String(event.target.value || '');
+  maintenanceRenderSignature = '';
   renderMaintenanceUsers();
 });
 document.querySelector('#maintenance-toggle')?.addEventListener('click', async () => {
@@ -5156,7 +5196,10 @@ function resyncPresenceOnReturn() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') resyncPresenceOnReturn();
+  if (document.visibilityState === 'visible') {
+    resyncPresenceOnReturn();
+    if (activeWorkspacePage === 'maintenance') void loadMaintenanceAdmin();
+  }
 });
 window.addEventListener('focus', resyncPresenceOnReturn);
 
@@ -5188,7 +5231,7 @@ function renderLoginHistory() {
     const item = document.createElement('li');
     item.className = 'login-history-item';
     // Baris 'sesi ini' menampilkan aktivitas terakhir (lastSeenAt dari
-    // heartbeat), bukan jam login — daftar di-refresh tiap 15 detik tapi
+    // heartbeat), bukan jam login — daftar di-refresh tiap 5 detik tapi
     // createdAt tidak pernah bergerak selama sesi berjalan.
     const shownAt = entry.current && entry.lastSeenAt ? entry.lastSeenAt : entry.createdAt;
     const time = new Intl.DateTimeFormat('id-ID', {
@@ -5279,7 +5322,7 @@ function startAdminUsersPolling() {
   if (adminUsersTimer) return;
   adminUsersTimer = setInterval(() => {
     if (document.visibilityState === 'visible' && currentUser && !appView.classList.contains('hidden')) void loadAdminUsers();
-  }, 15000);
+  }, 5000);
 }
 
 
@@ -5480,7 +5523,7 @@ function startPrivateLogAutoRefresh() {
   if (privateLogAutoRefreshTimer) return;
   privateLogAutoRefreshTimer = window.setInterval(() => {
     if (activeWorkspacePage === 'activity' && document.visibilityState === 'visible') void loadPairingLogs();
-  }, 15000);
+  }, 5000);
 }
 
 function scrollPrivateLogToNewest(list, behavior = 'smooth') {
@@ -5644,7 +5687,7 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
     // benar-benar masuk untuk membacanya.
     void loadInfoUpdates({ markSeenOnView: options.markInfoUpdateSeen !== false });
     stopInfoUpdateAutoRefresh();
-    infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);
+    infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 15000);
   } else {
     stopInfoUpdateAutoRefresh();
     void refreshInfoUpdateBadge();
@@ -5677,7 +5720,7 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
     clearInterval(maintenanceAdminTimer);
     maintenanceAdminTimer = setInterval(() => {
       if (activeWorkspacePage === 'maintenance' && document.visibilityState === 'visible') void loadMaintenanceAdmin();
-    }, 5000);
+    }, 3000);
   } else {
     clearInterval(maintenanceAdminTimer);
     maintenanceAdminTimer = null;
@@ -8328,7 +8371,7 @@ async function showDashboard(user) {
   // bertambah realtime walau sedang di halaman lain.
   startChatPolling();
   void loadChatMessages();
-  // Rank Bot juga dipantau sejak login: poll 15 detik supaya kartu salip
+  // Rank Bot juga dipantau sejak login: poll 5 detik supaya kartu salip
   // muncul realtime walau sedang di halaman lain, bukan hanya saat Rank Bot dibuka.
   startRankBotOvertakeWatch();
   void refreshRankBotData();
@@ -10589,11 +10632,15 @@ async function loadInfoUpdates({ markSeenOnView = false } = {}) {
     const data = await response.json();
     const updates = Array.isArray(data?.updates) ? data.updates : [];
     if (!updates.length) throw new Error('empty');
-    list.innerHTML = '';
-    updates.forEach((update) => list.append(createInfoUpdateItem(update)));
+    const signature = JSON.stringify(updates);
+    if (signature !== infoUpdateRenderSignature || !list.childElementCount) {
+      infoUpdateRenderSignature = signature;
+      list.innerHTML = '';
+      updates.forEach((update) => list.append(createInfoUpdateItem(update)));
+    }
     // Badge hilang realtime saat halaman Pembaruan dibuka dan dilihat
     // (navigasi): entri terbaru yang sudah tampil di depan pengguna
-    // dianggap dibaca. Refresh latar 60 detik TIDAK menandai dibaca —
+    // dianggap dibaca. Refresh latar 15 detik TIDAK menandai dibaca —
     // kalau tidak, entri baru bisa tertandai sebelum modal notifnya sempat
     // muncul. "Tandai sudah dibaca" dan "Tutup semua" tetap berfungsi.
     if (markSeenOnView && document.visibilityState === 'visible' && activeWorkspacePage === 'infoupdate') {
@@ -10605,8 +10652,9 @@ async function loadInfoUpdates({ markSeenOnView = false } = {}) {
   applyInfoUpdateFilter({ resetPage: false });
 }
 
-// Filter + pencarian Info Update ala Log Bot: pil kategori berangka dan kotak pencarian di atas daftar, dengan hitungan yang dihitung ulang dari data yang sedang tampil setiap kali daftar me-refresh (60 detik) dan filter yang sedang aktif tetap dipertahankan.
+// Filter + pencarian Info Update ala Log Bot: pil kategori berangka dan kotak pencarian di atas daftar, dengan hitungan yang dihitung ulang dari data yang sedang tampil setiap kali daftar me-refresh (5 detik) dan filter yang sedang aktif tetap dipertahankan.
 let infoUpdateFilter = 'all';
+let infoUpdateRenderSignature = '';
 let infoUpdateQuery = '';
 function infoUpdateFilterCounts() {
   const counts = { all: 0, 'fitur-baru': 0, 'fitur-bot': 0, perubahan: 0, perbaikan: 0, bug: 0, 'fitur-error': 0, 'fitur-dihapus': 0, tampilan: 0 };

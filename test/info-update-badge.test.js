@@ -46,7 +46,7 @@ test('Info Update unread badge is stored per account on the server, never shared
   const restoreCalls = js.split('setWorkspacePage(initialPage, false, { markLogSeen: false, markChatSeen: false, markInfoUpdateSeen: false });').length - 1;
   assert.equal(restoreCalls, 2, 'kedua jalur pemulihan halaman awal (showDashboard + renderLinkGate) harus mengoper markInfoUpdateSeen: false');
   assert.ok(js.includes('markSeenOnView: options.markInfoUpdateSeen !== false'), 'navigasi harus menghormati markInfoUpdateSeen: false dari pemulihan');
-  assert.ok(js.includes('infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 60000);'), 'refresh latar 60 detik tidak boleh menandai dibaca');
+  assert.ok(js.includes('infoUpdateRefreshTimer = window.setInterval(() => { void loadInfoUpdates(); }, 15000);'), 'refresh latar 15 detik tidak boleh menandai dibaca');
   const html = await fs.readFile(path.join(ROOT, 'public/index.html'), 'utf8');
   assert.ok(html.includes('id="info-update-mark-read"'), 'the Pembaruan page must have a "Tandai sudah dibaca" button');
   assert.ok(js.includes("document.querySelector('#info-update-mark-read')"), 'the mark-as-read button must be wired to markInfoUpdatesSeen');

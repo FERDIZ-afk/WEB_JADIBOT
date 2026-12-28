@@ -133,3 +133,17 @@ test('halaman Maintenance member menenangkan: bot tetap aktif, tombol Owner What
   assert.ok(js.includes("showLockedNotice('Maintenance')"), 'member yang mencoba membuka Maintenance saat OFF mendapat pemberitahuan khusus admin');
   assert.ok(js.includes('/api/maintenance/status'), 'status Maintenance diperiksa realtime');
 });
+
+test('daftar Maintenance realtime: online paling atas, lalu bot berjalan, label role berwarna beda', () => {
+  const js = readFileSync(path.join(sourceRoot, 'public/app.js'), 'utf8');
+  const css = readFileSync(path.join(sourceRoot, 'public/style.css'), 'utf8');
+  assert.ok(js.includes("const rank = (user) => (user.panelActive ? 0 : user.workerStatus === 'running' ? 1 : 2);"), 'urutan online > bot berjalan > sisanya');
+  assert.ok(js.includes('maintenanceRenderSignature'), 'daftar hanya digambar ulang bila berubah supaya scroll/pencarian tidak terganggu');
+  assert.ok(js.includes("if (activeWorkspacePage === 'maintenance' && document.visibilityState === 'visible') void loadMaintenanceAdmin();\n    }, 3000);"), 'halaman Maintenance admin menyegar tiap 3 detik tanpa refresh');
+  assert.ok(js.includes("maintenance-role ${user.isMainAdmin ? 'is-main-admin'"), 'label role punya kelas warna per peran');
+  assert.ok(css.includes('.maintenance-role.is-main-admin{color:#53bdeb}'), 'Admin Utama biru');
+  assert.ok(css.includes('.maintenance-role.is-admin{color:#3ee69a}'), 'Admin hijau');
+  assert.ok(css.includes('.maintenance-role.is-member{color:#e8f2ec}'), 'Member netral terang');
+  assert.ok(css.includes('html[data-theme="light"] .maintenance-role.is-main-admin{color:#0277bd}'), 'Admin Utama terbaca di tema terang');
+  assert.ok(css.includes('html[data-theme="light"] .maintenance-role.is-admin{color:#15803d}'), 'Admin terbaca di tema terang');
+});

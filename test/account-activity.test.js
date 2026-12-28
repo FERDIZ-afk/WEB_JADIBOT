@@ -215,9 +215,9 @@ test('menu Aktivitas Akun mendapat titik merah realtime bila ada login yang belu
   assert.ok(css.includes('@media(max-width:820px){.sidebar:not(.is-open) .accountactivity-dot{position:absolute;top:5px;right:5px;margin-left:0}}'), 'titik merah harus tetap terlihat saat sidebar menciut di HP');
 });
 
-test('Aktivitas Akun diperbarui realtime tiap 15 detik saat halamannya dibuka', () => {
+test('Aktivitas Akun diperbarui realtime tiap 5 detik saat halamannya dibuka', () => {
   assert.ok(appJs.includes('function startAccountActivityPolling()'), 'harus ada polling Aktivitas Akun');
-  assert.ok(appJs.includes("if (activeWorkspacePage === 'accountactivity' && document.visibilityState === 'visible') void loadAccountActivity();"), 'polling harus berjalan tiap 15 detik saat halaman Aktivitas Akun dibuka');
+  assert.ok(appJs.includes("if (activeWorkspacePage === 'accountactivity' && document.visibilityState === 'visible') void loadAccountActivity();"), 'polling harus berjalan tiap 5 detik saat halaman Aktivitas Akun dibuka');
   assert.ok(appJs.includes("if (page === 'accountactivity') {\n    void loadAccountActivity();\n    startAccountActivityPolling();\n  }"), 'membuka Aktivitas Akun harus langsung memuat daftar');
 });
 
@@ -243,20 +243,20 @@ test('server: /api/members mengembalikan waktu login terakhir tiap akun', () => 
 });
 
 test('versi aset baru terpasang supaya kedua halaman benar-benar sampai ke HP', () => {
-  assert.ok(html.includes('/app.js?v=maintenance-20261228'), 'app.js harus memakai ?v=emoji-edit-20261211');
-  assert.ok(html.includes('/style.css?v=maintenance-20261228'), 'style.css harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/app.js?v=realtime-panel-20261228'), 'app.js harus memakai ?v=emoji-edit-20261211');
+  assert.ok(html.includes('/style.css?v=realtime-panel-20261228'), 'style.css harus memakai ?v=emoji-edit-20261211');
 });
 
 test('entri Info Update status Rank Bot dan halaman Aktivitas Akun kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
-  assert.equal(data.updatedAt, '2026-12-28T15.12:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 226, 'daftar harus bertambah lima entri');
+  assert.equal(data.updatedAt, '2026-12-28T15.24:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 227, 'daftar harus bertambah lima entri');
   const newest = data.updates[0];
-  assert.equal(newest.title, 'Halaman Maintenance baru untuk admin', 'entri terbaru harus soal batas 10 detik indikator mengetik');
-  assert.equal(newest.tag, 'Fitur baru', 'entri terbaru harus bertag Fitur baru');
+  assert.equal(newest.title, 'Halaman panel kini menyegar realtime tanpa refresh', 'entri terbaru harus soal batas 10 detik indikator mengetik');
+  assert.equal(newest.tag, 'Perbaikan', 'entri terbaru harus bertag Fitur baru');
   assert.equal(newest.day, 'Senin, 28 Des 2026', 'hari entri terbaru harus cocok');
-  assert.equal(newest.time, '15.12 WIB', 'waktu entri terbaru harus cocok');
-  const status = data.updates[159];
+  assert.equal(newest.time, '15.24 WIB', 'waktu entri terbaru harus cocok');
+  const status = data.updates[160];
   assert.equal(status.title, 'Status pemilik & bot di Rank Bot, plus halaman Aktivitas Akun', 'entri status Rank Bot kini di posisi kedua puluh');
   assert.equal(status.tag, 'Fitur baru', 'entri status Rank Bot harus bertag Bug');
   assert.equal(status.time, '19.46 WIB', 'waktu entri status Rank Bot harus cocok');

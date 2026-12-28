@@ -4419,6 +4419,10 @@ html[data-theme="light"] .snow-toggle.is-on{border-color:#7db8dd;background:rgba
 .maintenance-user-identity{flex:1;min-width:0;display:flex;flex-direction:column}
 .maintenance-user-identity strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .maintenance-user-identity small{color:#9db8a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.maintenance-role{font-weight:800}
+.maintenance-role.is-main-admin{color:#53bdeb}
+.maintenance-role.is-admin{color:#3ee69a}
+.maintenance-role.is-member{color:#e8f2ec}
 .maintenance-user-chips{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .maintenance-chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:750;border:1px solid transparent}
 .maintenance-chip.is-running{background:rgba(62,230,154,.13);color:#3ee69a;border-color:rgba(62,230,154,.35)}
@@ -4449,6 +4453,9 @@ html[data-theme="light"] .snow-toggle.is-on{border-color:#7db8dd;background:rgba
 .maintenance-owner svg{width:19px;height:19px}
 .maintenance-actions .button-secondary{min-height:50px;padding:0 22px}
 html[data-theme="light"] .maintenance-switch-copy small,html[data-theme="light"] .maintenance-stat small,html[data-theme="light"] .maintenance-user-identity small{color:#476354}
+html[data-theme="light"] .maintenance-role.is-main-admin{color:#0277bd}
+html[data-theme="light"] .maintenance-role.is-admin{color:#15803d}
+html[data-theme="light"] .maintenance-role.is-member{color:#33473a}
 html[data-theme="light"] .maintenance-view{background:radial-gradient(ellipse at 50% -10%,rgba(255,196,86,.25),transparent 55%),radial-gradient(ellipse at 85% 110%,rgba(49,213,139,.18),transparent 55%),#f2f8f3}
 html[data-theme="light"] .maintenance-card{background:linear-gradient(160deg,#fff8ea,#ffffff)}
 html[data-theme="light"] .maintenance-lead,html[data-theme="light"] .maintenance-points p{color:#33473a}

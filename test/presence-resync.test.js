@@ -17,7 +17,7 @@ test('presence resync: heartbeat yang berhasil langsung memuat ulang daftar memb
 
 test('presence resync: kembali ke tab atau fokus jendela langsung sinkron ulang', () => {
   assert.match(appJs, /function resyncPresenceOnReturn\(\) \{/);
-  assert.match(appJs, /document\.addEventListener\('visibilitychange', \(\) => \{\n  if \(document\.visibilityState === 'visible'\) resyncPresenceOnReturn\(\);\n\}\);/);
+  assert.match(appJs, /document\.addEventListener\('visibilitychange', \(\) => \{\n  if \(document\.visibilityState === 'visible'\) \{\n    resyncPresenceOnReturn\(\);/);
   assert.match(appJs, /window\.addEventListener\('focus', resyncPresenceOnReturn\);/);
   const resync = appJs.match(/function resyncPresenceOnReturn\(\) \{([\s\S]*?)\n\}/)?.[1] || '';
   assert.match(resync, /void sendPresenceHeartbeat\(\);/);

@@ -149,11 +149,11 @@ test('salip dipantau realtime sejak login, bukan hanya saat halaman Rank Bot dib
   assert.ok(refresh.includes("await api('/api/members')"), 'refresh harus mengambil peringkat dari /api/members');
   assert.ok(refresh.includes("if (activeWorkspacePage === 'rankbot')"), 'render dan jam diperbarui hanya bila sedang di halaman Rank Bot');
   assert.ok(refresh.includes('checkRankBotOvertakes();'), 'cek salip harus jalan di tiap refresh, di halaman mana pun');
-  // Pantau global: interval 15 detik sejak login, tanpa syarat halaman Rank Bot.
+  // Pantau global: interval 5 detik sejak login, tanpa syarat halaman Rank Bot.
   assert.ok(js.includes('function startRankBotOvertakeWatch()'), 'harus ada startRankBotOvertakeWatch global');
   const watch = js.slice(js.indexOf('function startRankBotOvertakeWatch()'), js.indexOf('function startRankBotPolling()'));
   assert.ok(watch.includes('window.setInterval'), 'pantau global harus memakai interval');
-  assert.ok(watch.includes('15000'), 'pantau global harus tiap 15 detik');
+  assert.ok(watch.includes('5000'), 'pantau global harus tiap 5 detik');
   assert.ok(watch.includes("if (document.visibilityState === 'visible') void refreshRankBotData();"), 'pantau global harus refresh tiap tab terlihat');
   assert.ok(!watch.includes("activeWorkspacePage === 'rankbot'"), 'pantau global tidak boleh mensyaratkan halaman Rank Bot');
   assert.ok(js.includes('startRankBotOvertakeWatch();'), 'pantau global harus dijalankan');
@@ -165,7 +165,7 @@ test('salip dipantau realtime sejak login, bukan hanya saat halaman Rank Bot dib
 
 test('pantau salip berhenti saat keluar, Lupa sandi tidak terpental ke Pilih akun', () => {
   const js = read('public/app.js');
-  // Timer pantau salip jalan tiap 15 detik tanpa syarat halaman; kalau ia
+  // Timer pantau salip jalan tiap 5 detik tanpa syarat halaman; kalau ia
   // tetap hidup setelah keluar, /api/members menjawab 401 dan showAuth()
   // melempar halaman Masuk / Lupa sandi yang sedang dibuka kembali ke
   // Pilih akun, berulang-ulang. showAuth() harus mematikannya.
@@ -255,9 +255,9 @@ test('layar detail salip menampilkan skor total aktivitas tiap akun, realtime', 
 test('entri Info Update notifikasi salip Rank Bot kini di posisi kedua puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
   const html = read('public/index.html');
-  assert.equal(data.updatedAt, '2026-12-28T15.12:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
-  assert.equal(data.updates.length, 226, 'daftar harus bertambah lima entri');
-  const newest = data.updates[160];
+  assert.equal(data.updatedAt, '2026-12-28T15.24:00+07:00', 'updatedAt harus sama dengan waktu entri terbaru');
+  assert.equal(data.updates.length, 227, 'daftar harus bertambah lima entri');
+  const newest = data.updates[161];
   assert.equal(newest.title, 'Rank Bot kini memberi tahu saat ada yang menyalip', 'entri salip harus menjelaskan notifikasi salip Rank Bot');
   assert.equal(newest.tag, 'Fitur baru', 'entri terbaru harus bertag Fitur baru');
   assert.equal(newest.day, 'Rabu, 18 Nov 2026', 'hari entri terbaru harus cocok');

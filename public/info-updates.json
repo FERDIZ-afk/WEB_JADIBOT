@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-28T15.12:00+07:00",
+  "updatedAt": "2026-12-28T15.24:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 28 Des 2026",
+      "time": "15.24 WIB",
+      "title": "Halaman panel kini menyegar realtime tanpa refresh",
+      "tag": "Perbaikan",
+      "description": "Statistik, daftar user, dan saklar di halaman Maintenance kini berubah realtime tanpa refresh manual, dengan user yang online di panel paling atas, lalu bot yang berjalan, dan label Admin Utama, Admin, dan Member berwarna beda supaya tidak bingung. Halaman Aktivitas Akun, Kontrol Bot, Rank Bot, List Pengguna, Data Akun, Panel Bot, dan Donasi juga menyegar lebih cepat, dan Pembaruan ikut menyegar sendiri, semuanya tanpa menggeser scroll, menghapus pencarian yang sedang diketik, atau menimpa editan yang belum disimpan. Penyegaran berhenti saat tab tidak terlihat supaya panel tetap ringan."
+    },
     {
       "day": "Senin, 28 Des 2026",
       "time": "15.12 WIB",

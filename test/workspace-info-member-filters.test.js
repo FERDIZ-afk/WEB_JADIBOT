@@ -21,10 +21,10 @@ test('info update filter pills match the JSON taxonomy and count the real entrie
   const counts = { all: updates.length };
   for (const update of updates) counts[slug(update.tag)] = (counts[slug(update.tag)] || 0) + 1;
   // Hitungan pil harus akurat: Semua = total entri, tiap kategori = jumlah entri dengan tag itu.
-  assert.equal(counts.all, 226, 'Semua must equal the total number of entries');
+  assert.equal(counts.all, 227, 'Semua must equal the total number of entries');
   assert.equal(counts['fitur-baru'], 55, 'Fitur baru count must match the JSON data');
   assert.equal(counts.perubahan, 42, 'Perubahan count must match the JSON data');
-  assert.equal(counts.perbaikan, 60, 'Perbaikan count must match the JSON data');
+  assert.equal(counts.perbaikan, 61, 'Perbaikan count must match the JSON data');
   assert.equal(counts['fitur-bot'], 13, 'Fitur Bot count must match the JSON data');
   assert.equal(counts.bug, 22, 'Bug count must match the JSON data');
   assert.equal(counts['fitur-error'] || 0, 0, 'Fitur Error count must match the JSON data');
@@ -62,12 +62,12 @@ test('info update search + category filter narrow the list and pagination follow
 
 test('info update filter counts refresh in realtime and the active filter survives data reloads', async () => {
   const js = await read('public/app.js');
-  // Hitungan dihitung ulang di setiap loadInfoUpdates (auto-refresh 60 detik), dan filter tidak pernah di-reset di sana.
+  // Hitungan dihitung ulang di setiap loadInfoUpdates (auto-refresh 15 detik), dan filter tidak pernah di-reset di sana.
   assert.ok(js.includes('updateInfoUpdateFilterCounts();\n  applyInfoUpdateFilter({ resetPage: false });'), 'loadInfoUpdates must recount and re-apply the filter on every refresh');
   const loadFn = js.slice(js.indexOf('async function loadInfoUpdates()'), js.indexOf('// Filter + pencarian Info Update'));
   assert.ok(!loadFn.includes("infoUpdateFilter = 'all'"), 'loadInfoUpdates must not reset the active category filter');
   assert.ok(!loadFn.includes("infoUpdateQuery = ''"), 'loadInfoUpdates must not reset the active search query');
-  assert.ok(js.includes("window.setInterval(() => { void loadInfoUpdates(); }, 60000)"), 'info update auto-refresh must still run every 60 seconds');
+  assert.ok(js.includes("window.setInterval(() => { void loadInfoUpdates(); }, 15000)"), 'info update auto-refresh must still run every 15 seconds');
   assert.ok(js.includes("document.querySelector('#info-update-search')?.addEventListener('input'"), 'search must react to typing without a reload');
   assert.ok(js.includes("document.querySelector('[data-info-update-filters]')?.addEventListener('click'"), 'category pills must react to clicks');
 });
@@ -131,7 +131,7 @@ test('member search + category filter narrow the list, hide empty groups, and sh
 
 test('member filter counts refresh in realtime and the active filter survives data reloads', async () => {
   const js = await read('public/app.js');
-  // Hitungan dihitung ulang di setiap loadAdminUsers (polling 15 detik), dan filter tidak pernah di-reset di sana.
+  // Hitungan dihitung ulang di setiap loadAdminUsers (polling 5 detik), dan filter tidak pernah di-reset di sana.
   assert.ok(js.includes('updateMemberFilterCounts();\n    applyMemberFilter();'), 'loadAdminUsers must recount and re-apply the filter on every refresh');
   const loadFn = js.slice(js.indexOf('async function loadAdminUsers()'), js.indexOf('// Filter + pencarian Member'));
   assert.ok(!loadFn.includes("memberFilter = 'all'"), 'loadAdminUsers must not reset the active category filter');

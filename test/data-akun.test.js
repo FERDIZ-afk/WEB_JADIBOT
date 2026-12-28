@@ -1,6 +1,6 @@
 // Halaman DATA_AKUN (admin saja): menu di bawah Backup, kartu data akun
 // (PP, nama, email, sandi sementara + tanggal, tombol salin, ikon SVG),
-// terkunci untuk member (notifikasi di layar), data realtime tiap 15 detik.
+// terkunci untuk member (notifikasi di layar), data realtime tiap 5 detik.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
