@@ -39,7 +39,9 @@ test('notifikasi halaman sendiri muncul saat mode ReadSW tanpa emoji dan tanpa r
   assert.ok(js.includes('function dismissNoticeOverlay()'), 'harus ada fungsi menutup notifikasi dengan mengingat penutupan');
   assert.ok(js.includes('function syncStoryEmojiNotice()'), 'harus ada fungsi sinkronisasi notifikasi halaman sendiri');
   assert.ok(js.includes("selectedMode === 'readonly_readsw'"), 'syaratnya harus mencakup mode Read Only + ReadSW');
-  assert.ok(js.includes("document.querySelectorAll('.emoji-choice.selected').length === 0"), 'syaratnya harus mencakup tidak ada emoji aktif');
+  assert.ok(js.includes('effectiveEmojiPool(pool, selectedEmojiMode).length === 0'), 'syaratnya harus mencakup tidak ada emoji aktif untuk mode emoji akun itu');
+  assert.ok(js.includes('function emojiNoticeText('), 'isi peringatan harus dihitung dari keadaan akun sebenarnya');
+  assert.ok(js.includes('punya emoji, tapi tidak ada yang aktif untuk mode emoji'), 'isi harus akurat bila emoji ada tapi kategori mode kosong');
   const syncs = (js.match(/syncStoryEmojiNotice\(\);/g) || []).length;
   assert.ok(syncs >= 5, `notifikasi harus disinkronkan di semua jalur ubah emoji/reaksi, ditemukan ${syncs}`);
 });
@@ -56,8 +58,14 @@ test('notifikasi tidak muncul lagi setelah ditutup sampai keadaannya berubah', (
 test('notifikasi Kontrol Bot menyebut nama member dan tombolnya membuka kartunya', () => {
   const js = read('public/app.js');
   assert.ok(js.includes("title: `Reaksi emoji @${username} tidak aktif`"), 'notifikasi Kontrol Bot harus menyebut nama member');
+  assert.ok(!js.includes("|| 'member'"), 'username tidak boleh jatuh ke fallback @member');
+  assert.ok(js.includes('section.dataset.username = String(user.username'), 'username harus dibawa eksplisit di section pengaturan');
+  assert.ok(js.includes('article.dataset.username = username;'), 'username harus dibawa eksplisit di artikel kartu');
+  assert.ok(js.includes('if (!cardOpen) return;'), 'modal hanya untuk kartu yang sedang dibuka admin');
+  assert.ok(js.includes("emojiNoticeText(`Akun @${username} `"), 'isi modal Kontrol Bot harus menyebut akun yang sama dengan judulnya');
   assert.ok(js.includes('function openBotControlCard(userId)'), 'harus ada fungsi membuka kartu Kontrol Bot member');
-  assert.ok(js.includes("if (kind === 'botcontrol' && userId) openBotControlCard(userId);"), 'tombol Tambah emoji harus membuka kartu member itu dulu');
+  assert.ok(js.includes('openBotControlCard(userId);'), 'tombol Tambah emoji harus membuka kartu member itu dulu');
+  assert.ok(js.includes(".botcontrol-settings[data-user-id="), 'tombol Tambah emoji harus mencari kolom emoji segar milik akun target');
   assert.ok(js.includes("target.scrollIntoView({ behavior: 'smooth', block: 'center' })"), 'tombol Tambah emoji harus menggulir ke kolom emoji');
   assert.ok(js.includes("setTimeout(() => target.focus({ preventScroll: true }), 250)"), 'tombol Tambah emoji harus memfokuskan kolom emoji');
 });
@@ -80,10 +88,10 @@ test('gaya notifikasi mengikuti pola overlay panel dan pas di HP', () => {
 test('entri Info Update notifikasi reaksi di layar tetap ada di posisi ketiga puluh', () => {
   const data = JSON.parse(read('public/info-updates.json'));
   const html = read('public/index.html');
-  assert.equal(data.updates.length, 224, 'daftar harus bertambah lima entri');
+  assert.equal(data.updates.length, 226, 'daftar harus bertambah lima entri');
   const entry = data.updates.find((item) => item.title === 'Peringatan reaksi kini muncul sebagai notifikasi di layar');
   assert.ok(entry, 'entri notifikasi reaksi di layar harus tetap ada');
-  assert.equal(data.updates.indexOf(entry), 168, 'entri notifikasi reaksi di layar kini di posisi ketiga puluh');
+  assert.equal(data.updates.indexOf(entry), 170, 'entri notifikasi reaksi di layar kini di posisi ketiga puluh');
   assert.equal(entry.tag, 'Tampilan', 'entri notifikasi reaksi harus bertag Tampilan');
   assert.equal(entry.time, '15.15 WIB', 'waktu entri notifikasi reaksi harus cocok');
   assert.ok(html.includes('<h4>Peringatan reaksi kini muncul sebagai notifikasi di layar</h4>'), 'fallback harus memuat judul entri terbaru');

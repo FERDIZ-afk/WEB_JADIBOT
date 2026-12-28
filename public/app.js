@@ -672,14 +672,42 @@ function dismissNoticeOverlay() {
   }
   hideNoticeOverlay();
 }
+// Pool yang benar-benar dipakai worker: hanya entri aktif dari kategori
+// mode emoji akun itu — kategori terpilih kosong berarti tidak ada reaksi,
+// tanpa fallback diam-diam ke kategori lain.
+function effectiveEmojiPool(pool, emojiMode) {
+  return (Array.isArray(pool) ? pool : []).filter((emoji) => emojiModeAllows(emoji, normalizeEmojiMode(emojiMode)));
+}
+// Isi peringatan dihitung dari keadaan akun saat itu juga: punya emoji atau
+// tidak, ada yang aktif untuk mode emojinya atau tidak, dan reaksi otomatis
+// nyala atau mati — supaya teksnya tidak pernah menyebut keadaan yang salah.
+function emojiNoticeText(subject, { options, pool, emojiMode, autoReaction }) {
+  const effective = effectiveEmojiPool(pool, emojiMode);
+  let core; let advice;
+  if (!options.length) {
+    core = autoReaction ? 'reaksi otomatis nyala, tapi tidak punya emoji' : 'tidak punya emoji dan reaksi otomatis mati';
+    advice = autoReaction ? 'Tambahkan emoji bila mau ada reaksi.' : 'Tambahkan emoji dan nyalakan reaksi otomatis bila mau ada reaksi.';
+  } else if (!effective.length) {
+    core = `punya emoji, tapi tidak ada yang aktif untuk mode emoji ${EMOJI_MODE_LABELS[normalizeEmojiMode(emojiMode)]} dan reaksi otomatis ${autoReaction ? 'nyala' : 'mati'}`;
+    advice = `Aktifkan emoji kategori itu atau ganti mode emoji${autoReaction ? '' : ' dan nyalakan reaksi otomatis'} bila mau ada reaksi.`;
+  } else {
+    core = 'punya emoji aktif, tapi reaksi otomatis mati';
+    advice = 'Nyalakan reaksi otomatis bila mau ada reaksi.';
+  }
+  const sentence = `${subject}${core} — bot hanya menandai story sebagai dibaca, tanpa mengirim reaksi. ${advice}`;
+  return subject ? sentence : sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
 function syncStoryEmojiNotice() {
   // Pengingat tautan lebih penting: member yang belum tertaut tidak bisa
   // menjalankan bot sama sekali, jadi notifikasi reaksinya menunggu sampai
   // WhatsApp tertaut.
   if (isBotLockedForMember()) return;
+  const choices = [...document.querySelectorAll('.emoji-choice')];
+  const options = choices.map((button) => button.dataset.emoji);
+  const pool = choices.filter((button) => button.classList.contains('selected')).map((button) => button.dataset.emoji);
+  const autoReaction = document.querySelector('#story-reaction-enabled')?.checked === true;
   const active = selectedMode === 'readonly_readsw'
-    && document.querySelector('#story-reaction-enabled')?.checked !== true
-    && document.querySelectorAll('.emoji-choice.selected').length === 0;
+    && effectiveEmojiPool(pool, selectedEmojiMode).length === 0;
   if (!active) {
     emojiNoticeDismissed = false;
     if (noticeContext?.kind === 'self' || !noticeContext) hideNoticeOverlay();
@@ -688,7 +716,7 @@ function syncStoryEmojiNotice() {
   if (emojiNoticeDismissed) return;
   showNoticeOverlay({
     title: 'Reaksi emoji tidak aktif',
-    text: 'Tidak ada emoji dan reaksi otomatis mati — bot hanya menandai story sebagai dibaca, tanpa mengirim reaksi. Tambahkan emoji dan nyalakan reaksi otomatis bila mau ada reaksi.',
+    text: emojiNoticeText('', { options, pool, emojiMode: selectedEmojiMode, autoReaction }),
     context: { kind: 'self' },
     addTarget: document.querySelector('#story-emoji-input'),
   });
@@ -732,8 +760,13 @@ document.querySelector('#emoji-notice-overlay')?.addEventListener('click', (even
     const onAdd = noticeContext?.onAdd;
     dismissNoticeOverlay();
     if (typeof onAdd === 'function') { onAdd(); return; }
-    if (kind === 'botcontrol' && userId) openBotControlCard(userId);
-    if (target && document.contains(target)) {
+    let freshTarget = target;
+    if (kind === 'botcontrol' && userId) {
+      openBotControlCard(userId);
+      freshTarget = botControlUsersList?.querySelector(`.botcontrol-settings[data-user-id="${CSS.escape(userId)}"] .botcontrol-emoji-new`) || target;
+    }
+    if (freshTarget && document.contains(freshTarget)) {
+      const target = freshTarget;
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setTimeout(() => target.focus({ preventScroll: true }), 250);
     }
@@ -874,6 +907,7 @@ async function api(url, options = {}) {
       const error = new Error(payload.error || 'Permintaan belum berhasil.');
       error.status = response.status;
       error.payload = payload;
+      if (payload.maintenance === true) queueMicrotask(() => showMaintenanceView());
       throw error;
     }
     return payload;
@@ -1872,7 +1906,7 @@ adminUsersList?.addEventListener('click', async (event) => {
     const action = actionButton.dataset.adminAction;
     const userId = actionButton.dataset.userId;
     const article = actionButton.closest('.member-account-item');
-    const username = article?.querySelector('[data-member-toggle]')?.dataset.username || 'member';
+    const username = article?.dataset.username || article?.querySelector('[data-member-toggle]')?.dataset.username || '';
     const confirmations = {
       'bot-start': { title: `Start bot @${username}?`, message: 'Bot memakai pengaturan tersimpan dan dapat membaca status serta mengirim reaksi bila mode itu aktif. Lanjut hanya jika kamu berwenang.', confirmLabel: 'Start bot' },
       'bot-restart': { title: `Restart bot @${username}?`, message: 'Bot berjalan kembali dengan pengaturan tersimpan. Lanjut hanya jika kamu berwenang.', confirmLabel: 'Restart bot' },
@@ -2066,6 +2100,8 @@ async function loadAdminUsers() {
         article.dataset.memberBot = user.workerStatus === 'running' ? 'running' : 'stopped';
         article.dataset.memberWa = user.whatsappStatus === 'linked' ? 'linked' : 'unlinked';
         article.dataset.memberSearch = [username, displayName, user.email || ''].join(' ').toLowerCase();
+        article.dataset.username = username;
+        article.dataset.userId = userId;
 
         const toggle = document.createElement('button');
         toggle.type = 'button';
@@ -2406,6 +2442,11 @@ async function loadAdminUsers() {
     botControlNav?.classList.toggle('nav-item-locked', !isAdmin);
     botControlNav?.setAttribute('aria-disabled', String(!isAdmin));
     document.querySelector('#botcontrol')?.classList.toggle('hidden', !isAdmin);
+    const maintenanceNav = document.querySelector('#maintenance-nav');
+    maintenanceNav?.classList.remove('hidden');
+    maintenanceNav?.classList.toggle('nav-item-locked', !isAdmin);
+    maintenanceNav?.setAttribute('aria-disabled', String(!isAdmin));
+    document.querySelector('#maintenance')?.classList.toggle('hidden', !isAdmin);
     document.querySelector('#admin-updated').textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
     ensureWorkerRuntimeTicker();
   } catch (error) {
@@ -3955,19 +3996,31 @@ function syncBotControlSettingsCard(article, draft) {
   const grid = article.querySelector('.botcontrol-emoji-grid');
   if (grid) renderBotControlEmojiGrid(grid, draft);
   // Notifikasi reaksi di layar yang sama dengan halaman Fitur Bot, dengan nama
-  // member-nya supaya admin tahu akun siapa yang dimaksud.
-  const userId = article.querySelector('.botcontrol-settings')?.dataset.userId || '';
-  const username = article.querySelector('[data-botcontrol-toggle]')?.dataset.username || 'member';
-  const noticeActive = draft.mode === 'readonly_readsw' && !draft.autoReaction && draft.emojiPool.length === 0;
+  // member-nya supaya admin tahu akun siapa yang dimaksud. Username dibawa
+  // eksplisit di dataset artikel/section (toggle adalah saudara panel ini dan
+  // belum terpasang saat kartu dibangun — membaca dari toggle membuat nama
+  // jatuh ke fallback). Tanpa username yang pasti, modal tidak ditampilkan
+  // daripada menyebut nama yang salah.
+  const settingsSection = article.querySelector('.botcontrol-settings');
+  const userId = settingsSection?.dataset.userId || article.dataset?.userId || '';
+  const username = article.dataset?.username || settingsSection?.dataset.username
+    || article.querySelector('[data-botcontrol-toggle]')?.dataset.username || '';
+  const noticeActive = draft.mode === 'readonly_readsw'
+    && effectiveEmojiPool(draft.emojiPool, draft.emojiMode).length === 0;
   if (!noticeActive) {
     botControlEmojiNoticeDismissed.delete(userId);
     if (noticeContext?.kind === 'botcontrol' && noticeContext.userId === userId) hideNoticeOverlay();
     return;
   }
-  if (botControlEmojiNoticeDismissed.has(userId)) return;
+  if (!username || botControlEmojiNoticeDismissed.has(userId)) return;
+  // Modal hanya untuk kartu yang sedang dibuka admin — memuat daftar tidak
+  // boleh memunculkan peringatan akun lain yang kartunya masih tertutup.
+  const cardOpen = expandedBotControlUserId === userId
+    || article.classList?.contains('is-open');
+  if (!cardOpen) return;
   showNoticeOverlay({
     title: `Reaksi emoji @${username} tidak aktif`,
-    text: `Akun @${username} tidak punya emoji dan reaksi otomatis mati — bot hanya menandai story sebagai dibaca, tanpa mengirim reaksi. Tambahkan emoji dan nyalakan reaksi otomatis bila mau ada reaksi.`,
+    text: emojiNoticeText(`Akun @${username} `, { options: draft.emojiOptions, pool: draft.emojiPool, emojiMode: draft.emojiMode, autoReaction: draft.autoReaction }),
     context: { kind: 'botcontrol', userId },
     addTarget: article.querySelector('.botcontrol-emoji-new'),
   });
@@ -4036,6 +4089,7 @@ function buildBotControlSettings(user, draft) {
   const section = document.createElement('section');
   section.className = 'botcontrol-settings';
   section.dataset.userId = userId;
+  section.dataset.username = String(user.username || '');
   const heading = document.createElement('strong');
   heading.className = 'botcontrol-settings-title';
   heading.textContent = 'Pengaturan fitur';
@@ -4197,6 +4251,8 @@ function buildBotControlCard(user) {
   article.dataset.memberBot = user.workerStatus === 'running' ? 'running' : 'stopped';
   article.dataset.memberWa = user.whatsappStatus === 'linked' ? 'linked' : 'unlinked';
   article.dataset.memberSearch = [username, displayName, user.email || ''].join(' ').toLowerCase();
+  article.dataset.username = username;
+  article.dataset.userId = userId;
 
   const toggle = document.createElement('button');
   toggle.type = 'button';
@@ -4323,7 +4379,12 @@ function buildBotControlCard(user) {
     stateNote.textContent = user.banned
       ? `Diblokir${user.bannedAt ? ` sejak ${prettyDateTime(user.bannedAt)}` : ''}${user.banReason ? ` · alasan: ${user.banReason}` : ''}. Bot/Online 24 Jam dimatikan; tautan WhatsApp tidak dihapus.`
       : 'Akun aktif. Admin tidak melihat kata sandi, kode pairing, atau isi percakapan.';
-    const draft = botControlSettingsDrafts.get(userId) || normalizeBotControlSettings(user.botSettings, user.emojiModeDefault);
+    const freshDraft = normalizeBotControlSettings(user.botSettings, user.emojiModeDefault);
+    const existingDraft = botControlSettingsDrafts.get(userId);
+    const draftUntouched = existingDraft
+      && existingDraft._serverSnapshot === JSON.stringify({ ...existingDraft, _serverSnapshot: undefined });
+    const draft = draftUntouched || !existingDraft ? freshDraft : existingDraft;
+    if (draft === freshDraft) draft._serverSnapshot = JSON.stringify(freshDraft);
     botControlSettingsDrafts.set(userId, draft);
     const settingsSection = buildBotControlSettings(user, draft);
     adminPanel.append(heading, note, botActions, controlsNote, stateNote, settingsSection);
@@ -4662,7 +4723,7 @@ botControlUsersList?.addEventListener('click', async (event) => {
     const action = actionButton.dataset.botcontrolAction;
     const userId = actionButton.dataset.userId;
     const article = actionButton.closest('.member-account-item');
-    const username = article?.querySelector('[data-botcontrol-toggle]')?.dataset.username || 'member';
+    const username = article?.dataset.username || article?.querySelector('[data-botcontrol-toggle]')?.dataset.username || '';
     const confirmations = {
       'bot-start': { title: `Start bot @${username}?`, message: 'Bot memakai pengaturan tersimpan dan dapat membaca status serta mengirim reaksi bila mode itu aktif. Lanjut hanya jika kamu berwenang.', confirmLabel: 'Start bot' },
       'bot-restart': { title: `Restart bot @${username}?`, message: 'Bot berjalan kembali dengan pengaturan tersimpan. Lanjut hanya jika kamu berwenang.', confirmLabel: 'Restart bot' },
@@ -4768,7 +4829,7 @@ botControlUsersList?.addEventListener('click', async (event) => {
       }
       const saveButton = event.target.closest('[data-botcontrol-settings-save]');
       if (saveButton) {
-        const username = article.querySelector('[data-botcontrol-toggle]')?.dataset.username || 'member';
+        const username = article.dataset.username || article.querySelector('[data-botcontrol-toggle]')?.dataset.username || '';
         const displayName = article.querySelector('.member-account-identity-text strong')?.textContent || username;
         draft.delayMinSeconds = Number(article.querySelector('.botcontrol-delay-min')?.value || draft.delayMinSeconds);
         draft.delayMaxSeconds = Number(article.querySelector('.botcontrol-delay-max')?.value || draft.delayMaxSeconds);
@@ -4813,6 +4874,11 @@ botControlUsersList?.addEventListener('click', async (event) => {
     if (panel) panel.hidden = !isOpen;
     item.classList.toggle('is-open', isOpen);
   });
+  if (shouldOpen) {
+    const article = trigger.closest('.member-account-item');
+    const draft = botControlSettingsDrafts.get(trigger.dataset.userId || '');
+    if (article && draft) syncBotControlSettingsCard(article, draft);
+  }
 });
 
 botControlUsersList?.addEventListener('change', (event) => {
@@ -4898,7 +4964,7 @@ function applyOwnRoleChange(role, isMainAdmin) {
   if (!currentUser || !role || currentUser.role === role) return;
   currentUser = { ...currentUser, role, isMainAdmin: Boolean(isMainAdmin) };
   const isAdmin = role === 'admin';
-  for (const [navSelector, pageSelector] of [['#backup-nav', '#backup'], ['#data-akun-nav', '#data-akun'], ['#botcontrol-nav', '#botcontrol']]) {
+  for (const [navSelector, pageSelector] of [['#backup-nav', '#backup'], ['#data-akun-nav', '#data-akun'], ['#botcontrol-nav', '#botcontrol'], ['#maintenance-nav', '#maintenance']]) {
     const nav = document.querySelector(navSelector);
     nav?.classList.toggle('nav-item-locked', !isAdmin);
     nav?.setAttribute('aria-disabled', String(!isAdmin));
@@ -4916,7 +4982,7 @@ function applyOwnRoleChange(role, isMainAdmin) {
   chatLastRenderedSignature = '';
   void loadChatMessages();
   void loadAdminUsers();
-  if (!isAdmin && ['backup', 'data-akun', 'botcontrol'].includes(activeWorkspacePage)) {
+  if (!isAdmin && ['backup', 'data-akun', 'botcontrol', 'maintenance'].includes(activeWorkspacePage)) {
     setWorkspacePage('profile');
   }
 }
@@ -4936,6 +5002,143 @@ async function sendPresenceHeartbeat() {
     if (error.status === 401) showAuth();
   }
 }
+
+// --- Maintenance panel ---
+// Status diperiksa tiap 3 detik selagi login: member yang tabnya terbuka
+// terlempar realtime ke halaman Maintenance saat admin menyalakannya, dan
+// kembali masuk sendiri saat dimatikan. Admin tidak pernah terlempar.
+let maintenancePollTimer = null;
+let maintenanceAdminTimer = null;
+let maintenanceUsersCache = [];
+let maintenanceQuery = '';
+function maintenanceViewVisible() {
+  return !document.querySelector('#maintenance-view')?.classList.contains('hidden');
+}
+function showMaintenanceView() {
+  if (!currentUser || currentUser.role === 'admin') return;
+  document.querySelector('#maintenance-view')?.classList.remove('hidden');
+  appView.classList.add('hidden');
+  authView.classList.add('hidden');
+  bootScreen?.classList.add('hidden');
+  setMenu(false);
+}
+async function checkMaintenanceStatus() {
+  if (!currentUser) return null;
+  try {
+    const status = await api('/api/maintenance/status');
+    if (status.enabled && currentUser.role !== 'admin') {
+      showMaintenanceView();
+    } else if (!status.enabled && maintenanceViewVisible()) {
+      // Maintenance selesai: muat ulang ke panel dengan sesi yang sama,
+      // tanpa login ulang.
+      window.location.reload();
+    }
+    return status;
+  } catch { return null; }
+}
+function startMaintenancePolling() {
+  if (maintenancePollTimer) return;
+  void checkMaintenanceStatus();
+  maintenancePollTimer = setInterval(() => { void checkMaintenanceStatus(); }, 3000);
+}
+function stopMaintenancePolling() {
+  clearInterval(maintenancePollTimer);
+  maintenancePollTimer = null;
+}
+document.querySelector('#maintenance-logout')?.addEventListener('click', async () => {
+  try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch { /* tetap keluar */ }
+  window.location.reload();
+});
+
+function renderMaintenanceAdmin(data) {
+  const enabled = data.maintenance?.enabled === true;
+  const card = document.querySelector('#maintenance-switch-card');
+  card?.classList.toggle('is-on', enabled);
+  const toggle = document.querySelector('#maintenance-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-checked', String(enabled));
+    toggle.classList.toggle('is-on', enabled);
+    toggle.querySelector('.maintenance-toggle-text').textContent = enabled ? 'ON' : 'OFF';
+  }
+  document.querySelector('#maintenance-state-label').textContent = enabled ? 'Maintenance menyala' : 'Maintenance mati';
+  document.querySelector('#maintenance-state-note').textContent = enabled
+    ? 'Member sedang terlempar ke halaman Maintenance — bot mereka tetap aktif dan terus jalan, hanya web-nya yang belum bisa dimasuki. Admin tetap bisa masuk panel.'
+    : 'Panel terbuka normal untuk semua member.';
+  document.querySelector('#maintenance-stat-total').textContent = String(data.stats.total);
+  document.querySelector('#maintenance-stat-running').textContent = String(data.stats.botRunning);
+  document.querySelector('#maintenance-stat-stopped').textContent = String(data.stats.botStopped);
+  document.querySelector('#maintenance-stat-online').textContent = String(data.stats.panelOnline);
+  document.querySelector('#maintenance-updated').textContent = `Diperbarui ${new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date())} WIB`;
+  maintenanceUsersCache = Array.isArray(data.users) ? data.users : [];
+  renderMaintenanceUsers();
+}
+function renderMaintenanceUsers() {
+  const list = document.querySelector('#maintenance-users');
+  if (!list) return;
+  const query = maintenanceQuery.trim().toLowerCase();
+  const rows = maintenanceUsersCache.filter((user) => !query
+    || user.username.toLowerCase().includes(query)
+    || user.displayName.toLowerCase().includes(query));
+  list.replaceChildren();
+  for (const user of rows) {
+    const row = document.createElement('div');
+    row.className = 'maintenance-user-row';
+    const avatar = document.createElement('img');
+    avatar.className = 'maintenance-user-avatar';
+    avatar.width = 38; avatar.height = 38; avatar.loading = 'lazy'; avatar.alt = '';
+    avatar.src = avatarPresetSrc(user.avatar || 'avatar-01');
+    avatar.addEventListener('error', () => { avatar.src = '/avatars/avatar-01.webp'; }, { once: true });
+    const identity = document.createElement('span');
+    identity.className = 'maintenance-user-identity';
+    const name = document.createElement('strong');
+    name.textContent = user.displayName;
+    const handle = document.createElement('small');
+    handle.textContent = `@${user.username} · ${user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member'}`;
+    identity.append(name, handle);
+    const chips = document.createElement('span');
+    chips.className = 'maintenance-user-chips';
+    const botChip = document.createElement('span');
+    const running = user.workerStatus === 'running';
+    botChip.className = `maintenance-chip ${running ? 'is-running' : 'is-stopped'}`;
+    botChip.textContent = running ? 'Bot berjalan' : user.workerStatus === 'waiting' ? 'Bot menunggu' : 'Bot berhenti';
+    const panelChip = document.createElement('span');
+    panelChip.className = `maintenance-chip ${user.panelActive ? 'is-online' : 'is-offline'}`;
+    panelChip.textContent = user.panelActive ? 'Online di panel' : 'Tidak di panel';
+    chips.append(botChip, panelChip);
+    row.append(avatar, identity, chips);
+    list.append(row);
+  }
+  document.querySelector('#maintenance-filter-empty').hidden = rows.length > 0;
+}
+async function loadMaintenanceAdmin() {
+  if (currentUser?.role !== 'admin') return;
+  try {
+    renderMaintenanceAdmin(await api('/api/admin/maintenance'));
+  } catch (error) {
+    if (error.status === 401) showAuth();
+  }
+}
+document.querySelector('#maintenance-search')?.addEventListener('input', (event) => {
+  maintenanceQuery = String(event.target.value || '');
+  renderMaintenanceUsers();
+});
+document.querySelector('#maintenance-toggle')?.addEventListener('click', async () => {
+  const toggle = document.querySelector('#maintenance-toggle');
+  const next = toggle.getAttribute('aria-checked') !== 'true';
+  const confirmed = await showConfirm(next
+    ? { title: 'Nyalakan Maintenance?', message: 'Semua member langsung terlempar realtime ke halaman Maintenance dan belum bisa masuk web selagi perbaikan. Bot mereka tetap aktif dan terus jalan. Admin dan Admin Utama tetap bisa masuk panel.', confirmLabel: 'Nyalakan Maintenance' }
+    : { title: 'Matikan Maintenance?', message: 'Member yang sedang di halaman Maintenance langsung kembali bisa masuk panel realtime, tanpa login ulang.', confirmLabel: 'Matikan Maintenance' });
+  if (!confirmed) return;
+  toggle.disabled = true;
+  try {
+    renderMaintenanceAdmin(await api('/api/admin/maintenance', { method: 'PUT', body: JSON.stringify({ enabled: next }) }));
+    showToast(next ? 'Maintenance menyala — member terlempar ke halaman Maintenance.' : 'Maintenance mati — member kembali bisa masuk panel.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    toggle.disabled = false;
+  }
+});
 
 function startPresenceHeartbeat() {
   if (presenceHeartbeatTimer) return;
@@ -5212,7 +5415,7 @@ function renderBotWorkerUi(workerStatus, connectionStatus, workerStartedAt = nul
   if (running) logPollTimer = setInterval(() => { void loadPairingLogs(); }, 4000);
 }
 
-const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Panel Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan', 'download-apk': 'Download Versi APK' };
+const workspacePageTitles = { dashboard: 'Panel', mode: 'Fitur Bot', activity: 'Panel Bot', profile: 'Profil akun', pairing: 'Pairing WhatsApp', developer: 'Developer', infoupdate: 'Pembaruan', server: 'Server', bots: 'List Bot', admin: 'List Pengguna', backup: 'Backup & pemulihan', 'data-akun': 'Data Akun', botcontrol: 'Kontrol Bot', maintenance: 'Maintenance', rankbot: 'Rank Bot', accountactivity: 'Aktivitas Akun', chat: 'Obrolan', donasi: 'Donasi', 'penjelasan-fitur': 'Penjelasan Fitur', dmca: 'DMCA', ketentuan: 'Ketentuan', 'download-apk': 'Download Versi APK' };
 let activeWorkspacePage = null;
 let privateLogAutoRefreshTimer = null;
 let privateLogScrollOnNextRender = false;
@@ -5365,10 +5568,10 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   }
   const navItem = document.querySelector(`.side-nav .nav-item[href="#${page}"]`);
   // Halaman Backup dijaga juga lewat peran (bukan hanya lewat menu yang tersembunyi), karena menunya kini terlihat tapi terkunci untuk member. Halaman Kontrol Bot dan DATA_AKUN dijaga dengan cara yang sama.
-  if (!workspacePageTitles[page] || (page === 'admin' && !currentUser) || (page === 'backup' && currentUser?.role !== 'admin') || (page === 'data-akun' && currentUser?.role !== 'admin') || (page === 'botcontrol' && currentUser?.role !== 'admin') || navItem?.classList.contains('hidden')) {
+  if (!workspacePageTitles[page] || (page === 'admin' && !currentUser) || (page === 'backup' && currentUser?.role !== 'admin') || (page === 'data-akun' && currentUser?.role !== 'admin') || (page === 'botcontrol' && currentUser?.role !== 'admin') || (page === 'maintenance' && currentUser?.role !== 'admin') || navItem?.classList.contains('hidden')) {
     // Upaya masuk langsung (misalnya lewat tautan #backup) juga menampilkan notifikasi yang sama.
-    if ((page === 'backup' || page === 'data-akun' || page === 'botcontrol') && currentUser?.role !== 'admin') {
-      showLockedNotice(page === 'backup' ? 'Backup' : page === 'data-akun' ? 'Data Akun' : 'Kontrol Bot');
+    if ((page === 'backup' || page === 'data-akun' || page === 'botcontrol' || page === 'maintenance') && currentUser?.role !== 'admin') {
+      showLockedNotice(page === 'backup' ? 'Backup' : page === 'data-akun' ? 'Data Akun' : page === 'maintenance' ? 'Maintenance' : 'Kontrol Bot');
     }
     page = document.body.dataset.whatsappLinked === 'true' ? 'dashboard' : 'pairing';
   }
@@ -5468,6 +5671,16 @@ function setWorkspacePage(page, smoothScroll = true, options = {}) {
   if (page === 'botcontrol') {
     void loadBotControlUsers();
     startBotControlUsersPolling();
+  }
+  if (page === 'maintenance') {
+    void loadMaintenanceAdmin();
+    clearInterval(maintenanceAdminTimer);
+    maintenanceAdminTimer = setInterval(() => {
+      if (activeWorkspacePage === 'maintenance' && document.visibilityState === 'visible') void loadMaintenanceAdmin();
+    }, 5000);
+  } else {
+    clearInterval(maintenanceAdminTimer);
+    maintenanceAdminTimer = null;
   }
   // Halaman DATA_AKUN memuat ulang data akun setiap kali dibuka agar angkanya selalu dari data live, bukan sisa login.
   if (page === 'data-akun') {
@@ -8064,6 +8277,12 @@ async function showDashboard(user) {
   botControlNav?.classList.toggle('nav-item-locked', !isAdmin);
   botControlNav?.setAttribute('aria-disabled', String(!isAdmin));
   document.querySelector('#botcontrol')?.classList.toggle('hidden', !isAdmin);
+  const maintenanceNav = document.querySelector('#maintenance-nav');
+  maintenanceNav?.classList.remove('hidden');
+  maintenanceNav?.classList.toggle('nav-item-locked', !isAdmin);
+  maintenanceNav?.setAttribute('aria-disabled', String(!isAdmin));
+  document.querySelector('#maintenance')?.classList.toggle('hidden', !isAdmin);
+  startMaintenancePolling();
   // Pulihkan halaman terakhir sebelum fetch pairing, supaya refresh tidak
   // sempat menampilkan halaman Profil (lihat restoreWorkspacePageBeforePairing).
   restoreWorkspacePageBeforePairing();
@@ -8214,6 +8433,8 @@ function showAuth(mode = 'login') {
   clearInterval(logPollTimer);
   clearInterval(adminUsersTimer);
   clearInterval(presenceHeartbeatTimer);
+  stopMaintenancePolling();
+  document.querySelector('#maintenance-view')?.classList.add('hidden');
   // Timer pantau salip Rank Bot TIDAK pernah berhenti sendiri: kalau tidak
   // dimatikan di sini, ia tetap jalan tiap 15 detik setelah logout, lalu
   // /api/members menjawab 401 dan refreshRankBotData() memanggil showAuth()
@@ -10256,6 +10477,11 @@ document.querySelectorAll('.nav-item[href^="#"]').forEach((item) => {
     if (item.id === 'data-akun-nav' && item.classList.contains('nav-item-locked')) {
       event.preventDefault();
       showLockedNotice('Data Akun');
+      return;
+    }
+    if (item.id === 'maintenance-nav' && item.classList.contains('nav-item-locked')) {
+      event.preventDefault();
+      showLockedNotice('Maintenance');
       return;
     }
     const target = document.querySelector(item.getAttribute('href'));

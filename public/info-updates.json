@@ -1,6 +1,20 @@
 {
-  "updatedAt": "2026-12-25T17.43:00+07:00",
+  "updatedAt": "2026-12-28T15.12:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 28 Des 2026",
+      "time": "15.12 WIB",
+      "title": "Halaman Maintenance baru untuk admin",
+      "tag": "Fitur baru",
+      "description": "Menu Maintenance baru di kategori Admin, khusus Admin Utama dan admin biasa: saklar ON/OFF perawatan panel, statistik realtime total akun, bot aktif/berjalan, bot mati/berhenti, dan daftar user dengan pencarian nama/username. Saat Maintenance dinyalakan, semua member langsung terlempar realtime ke halaman Maintenance — bot mereka tetap aktif dan terus jalan, hanya web-nya yang belum bisa dimasuki selagi ada perbaikan — lengkap dengan tombol Owner WhatsApp. Admin tetap bisa masuk panel seperti biasa, dan begitu Maintenance dimatikan member otomatis kembali masuk tanpa login ulang. Member yang mencoba membuka menu Maintenance saat mati melihat pemberitahuan bahwa halaman itu hanya untuk admin."
+    },
+    {
+      "day": "Senin, 28 Des 2026",
+      "time": "15.06 WIB",
+      "title": "Peringatan emoji kini menyebut akun yang benar",
+      "tag": "Perbaikan",
+      "description": "Modal peringatan reaksi emoji di Kontrol Bot sebelumnya menyebut \"@member\" untuk semua akun dan bisa muncul untuk akun yang kartunya masih tertutup. Kini modalnya menyebut username akun yang benar-benar diperingatkan, hanya muncul saat kartu akun itu dibuka, dan isinya akurat mengikuti keadaan akun saat itu juga — punya emoji atau tidak, ada yang aktif untuk mode emojinya atau tidak, dan reaksi otomatis nyala atau mati. Tombol Tambah emoji membuka editor emoji akun yang sama. Akun yang emojinya sudah aktif tidak lagi kena peringatan salah."
+    },
     {
       "day": "Jumat, 25 Des 2026",
       "time": "17.43 WIB",

@@ -136,6 +136,7 @@ const BACKUP_SNAPSHOT_DIR = path.join(DATA_DIR, 'backup-snapshots');
 const TELEGRAM_CONFIG_FILE = path.join(DATA_DIR, 'telegram.json');
 const CHAT_FILE = path.join(DATA_DIR, 'Obrolan.json');
 const UPTIME_FILE = path.join(DATA_DIR, 'uptime.json');
+const MAINTENANCE_FILE = path.join(DATA_DIR, 'maintenance.json');
 const CHAT_MAX_MESSAGES = 200;
 const CHAT_TYPING_WINDOW_MS = 12000;
 const TELEGRAM_MAX_BYTES = 50 * 1024 * 1024;
@@ -571,6 +572,61 @@ async function saveUptimeState() {
       updatedAt: new Date().toISOString(),
     });
   } catch { /* Gagal menyimpan uptime bukan alasan panel berhenti. */ }
+}
+
+// Mode Maintenance panel: keadaan tersimpan di data/maintenance.json supaya
+// bertahan panel restart. Saat ON, member terlempar ke halaman Maintenance
+// dan API member ditolak; admin/Admin Utama selalu lolos supaya tidak ada
+// admin yang terkunci keluar dan saklar selalu bisa dimatikan lagi.
+let maintenanceState = { enabled: false, updatedAt: null, updatedBy: null };
+async function loadMaintenanceState() {
+  try {
+    const parsed = JSON.parse(await fs.readFile(MAINTENANCE_FILE, 'utf8'));
+    if (parsed && typeof parsed === 'object') {
+      maintenanceState = {
+        enabled: parsed.enabled === true,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+        updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : null,
+      };
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') console.warn('[panel] Gagal membaca maintenance.json, mulai dari OFF:', error?.message || error);
+  }
+}
+async function saveMaintenanceState() {
+  await atomicWriteJson(MAINTENANCE_FILE, maintenanceState);
+}
+function maintenanceStats() {
+  const users = Array.isArray(store.users) ? store.users : [];
+  const activeSince = Date.now() - 75_000;
+  const rows = users.map((item) => {
+    const pairing = pairingManager.getState(item.id);
+    return {
+      id: item.id,
+      username: item.username,
+      displayName: item.displayName || item.username,
+      role: item.role === 'admin' ? 'admin' : 'member',
+      isMainAdmin: isMainAdmin(item),
+      avatar: sanitizeAvatar(item.avatar),
+      workerStatus: pairing?.workerStatus || 'stopped',
+      whatsappStatus: pairing?.status || 'not_connected',
+      panelActive: (store.sessions || []).some((session) => session.userId === item.id && session.expiresAt > Date.now() && session.lastSeen >= activeSince),
+    };
+  });
+  const botRunning = rows.filter((row) => row.workerStatus === 'running').length;
+  return {
+    maintenance: { ...maintenanceState },
+    stats: {
+      total: rows.length,
+      botRunning,
+      botStopped: rows.length - botRunning,
+      admin: rows.filter((row) => row.role === 'admin').length,
+      member: rows.filter((row) => row.role !== 'admin').length,
+      panelOnline: rows.filter((row) => row.panelActive).length,
+    },
+    users: rows,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 function startUptimeSaver() {
@@ -2228,6 +2284,12 @@ async function handleApi(req, res, url) {
 
   if (route === 'GET /api/health') return sendJson(res, 200, { ok: true, name: 'ReactionSw', version: PANEL_VERSION, build: panelBuildSlug(), pairing: 'enabled', botRunner: 'per_account' });
 
+  // Status Maintenance dibaca semua tab yang login tiap beberapa detik
+  // supaya member terlempar/kembali realtime tanpa refresh manual.
+  if (route === 'GET /api/maintenance/status') {
+    return sendJson(res, 200, { enabled: maintenanceState.enabled, updatedAt: maintenanceState.updatedAt });
+  }
+
   // Kartu versi APK: respons ke klien tanpa URL asal unduhan.
   if (route === 'GET /api/apk/latest') {
     const { assetUrl, ...publicData } = await resolveApkLatest();
@@ -2941,6 +3003,29 @@ async function handleApi(req, res, url) {
   }
 
   const user = await authenticatedUser(req);
+  // Gerbang Maintenance: saat ON, API member ditolak jujur kecuali yang
+  // perlu untuk halaman Maintenance itu sendiri (status, /api/me, heartbeat
+  // kehadiran, logout yang rutenya di atas). Admin selalu lolos.
+  if (maintenanceState.enabled && user && user.role !== 'admin'
+    && !['GET /api/me', 'POST /api/me/heartbeat', 'GET /api/maintenance/status'].includes(route)) {
+    return sendJson(res, 503, { error: 'Panel sedang maintenance. Bot kamu tetap aktif dan terus jalan — kamu hanya belum bisa masuk ke web-nya selagi ada perbaikan.', maintenance: true });
+  }
+  // Halaman Maintenance admin: statistik + daftar user realtime, dan saklar
+  // ON/OFF. Hanya Admin Utama dan admin biasa; member ditolak server.
+  if (route === 'GET /api/admin/maintenance') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    if (user.role !== 'admin') return sendError(res, 403, 'Halaman Maintenance hanya untuk admin.');
+    return sendJson(res, 200, maintenanceStats());
+  }
+  if (route === 'PUT /api/admin/maintenance') {
+    if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
+    if (user.role !== 'admin') return sendError(res, 403, 'Halaman Maintenance hanya untuk admin.');
+    const body = await readJson(req);
+    if (typeof body?.enabled !== 'boolean') return sendError(res, 400, 'Keadaan Maintenance harus true atau false.');
+    maintenanceState = { enabled: body.enabled, updatedAt: new Date().toISOString(), updatedBy: user.username };
+    await saveMaintenanceState();
+    return sendJson(res, 200, maintenanceStats());
+  }
   // Ganti sandi (wajib setelah login pakai sandi sementara).
   if (route === 'POST /api/auth/change-password') {
     if (!user) return sendError(res, 401, 'Silakan masuk kembali.');
@@ -4522,6 +4607,7 @@ async function handle(req, res) {
 }
 
 await initializeStore();
+await loadMaintenanceState();
 await loadUptimeState();
 startUptimeSaver();
 const server = http.createServer((req, res) => {

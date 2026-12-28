@@ -74,7 +74,7 @@ test('DATA_AKUN filter kategori: hitung jumlah + saring akun per kolom', () => {
 test('DATA_AKUN klien: judul halaman + kunci member + muat realtime + salin', () => {
   assert.ok(appJs.includes("'data-akun': 'Data Akun'"), 'judul halaman Data Akun harus ada di daftar judul');
   assert.ok(appJs.includes("(page === 'data-akun' && currentUser?.role !== 'admin')"), 'halaman DATA_AKUN harus dijaga lewat peran');
-  assert.ok(appJs.includes("showLockedNotice(page === 'backup' ? 'Backup' : page === 'data-akun' ? 'Data Akun' : 'Kontrol Bot')"), 'member yang membuka Data Akun harus melihat notifikasi terkunci');
+  assert.ok(appJs.includes("showLockedNotice(page === 'backup' ? 'Backup' : page === 'data-akun' ? 'Data Akun' : page === 'maintenance' ? 'Maintenance' : 'Kontrol Bot')"), 'member yang membuka Data Akun harus melihat notifikasi terkunci');
   assert.ok(appJs.includes("document.querySelector('#data-akun-nav')"), 'menu DATA_AKUN harus diatur saat login');
   assert.ok(appJs.includes("document.querySelector('#data-akun')?.classList.toggle('hidden', !isAdmin)"), 'seksi DATA_AKUN harus disembunyikan total untuk member');
   assert.ok(appJs.includes('function loadDataAkun()'), 'fungsi muat DATA_AKUN harus ada');

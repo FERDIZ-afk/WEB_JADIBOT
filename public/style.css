@@ -4385,3 +4385,82 @@ html[data-theme="light"] .snow-toggle.is-on{border-color:#7db8dd;background:rgba
   .snow-toggle{width:36px;height:36px}
   .snow-toggle svg{width:18px;height:18px}
 }
+
+/* Maintenance (28 Des 2026): saklar + statistik admin, halaman member
+   full-screen. Pola kartu status modern, identitas hijau ReactionSw. */
+.maintenance-switch-card{display:flex;align-items:center;gap:16px;padding:20px;margin:14px 0;border:1px solid rgba(151,203,165,.22);border-radius:20px;background:linear-gradient(150deg,rgba(49,213,139,.08),rgba(231,250,238,.02))}
+.maintenance-switch-card.is-on{border-color:rgba(255,196,86,.55);background:radial-gradient(ellipse at 92% 0%,rgba(255,196,86,.18),transparent 55%),linear-gradient(150deg,rgba(255,196,86,.1),rgba(231,250,238,.02))}
+.maintenance-switch-icon{display:grid;place-items:center;width:54px;height:54px;flex:none;border-radius:16px;background:rgba(49,213,139,.14);color:#3ee69a}
+.maintenance-switch-card.is-on .maintenance-switch-icon{background:rgba(255,196,86,.16);color:#ffc456}
+.maintenance-switch-icon svg{width:27px;height:27px}
+.maintenance-switch-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.maintenance-switch-copy strong{font-size:19px}
+.maintenance-switch-copy small{color:#9db8a8;line-height:1.45}
+.maintenance-toggle{position:relative;display:inline-flex;align-items:center;gap:10px;flex:none;min-width:118px;height:52px;padding:6px 14px 6px 6px;border:1px solid rgba(151,203,165,.3);border-radius:999px;background:rgba(231,250,238,.05);color:#9db8a8;font-weight:800;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.maintenance-toggle-knob{width:38px;height:38px;flex:none;border-radius:50%;background:#5d7265;transition:transform .18s ease,background .18s ease}
+.maintenance-toggle.is-on{border-color:rgba(255,196,86,.65);background:rgba(255,196,86,.16);color:#ffd98a}
+.maintenance-toggle.is-on .maintenance-toggle-knob{background:#ffc456;transform:translateX(4px)}
+.maintenance-toggle:disabled{opacity:.55;cursor:wait}
+.maintenance-toggle:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.maintenance-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.maintenance-stat{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border:1px solid rgba(151,203,165,.18);border-radius:18px;background:rgba(231,250,238,.03)}
+.maintenance-stat strong{font-size:28px;line-height:1}
+.maintenance-stat small{color:#9db8a8;font-weight:650}
+.maintenance-stat-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;margin-bottom:4px}
+.maintenance-stat-icon svg{width:19px;height:19px}
+.maintenance-stat-icon.is-total{background:rgba(83,189,235,.14);color:#53bdeb}
+.maintenance-stat-icon.is-running{background:rgba(62,230,154,.14);color:#3ee69a}
+.maintenance-stat-icon.is-stopped{background:rgba(255,154,154,.13);color:#ff9a9a}
+.maintenance-stat-icon.is-online{background:rgba(255,196,86,.14);color:#ffc456}
+.maintenance-users{display:flex;flex-direction:column}
+.maintenance-user-row{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(151,203,165,.1)}
+.maintenance-user-row:last-child{border-bottom:0}
+.maintenance-user-avatar{border-radius:50%;flex:none;object-fit:cover}
+.maintenance-user-identity{flex:1;min-width:0;display:flex;flex-direction:column}
+.maintenance-user-identity strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.maintenance-user-identity small{color:#9db8a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.maintenance-user-chips{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.maintenance-chip{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:750;border:1px solid transparent}
+.maintenance-chip.is-running{background:rgba(62,230,154,.13);color:#3ee69a;border-color:rgba(62,230,154,.35)}
+.maintenance-chip.is-stopped{background:rgba(255,154,154,.11);color:#ff9a9a;border-color:rgba(255,154,154,.3)}
+.maintenance-chip.is-online{background:rgba(255,196,86,.12);color:#ffc456;border-color:rgba(255,196,86,.32)}
+.maintenance-chip.is-offline{background:rgba(231,250,238,.05);color:#9db8a8;border-color:rgba(151,203,165,.2)}
+.maintenance-view{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:22px;background:radial-gradient(ellipse at 50% -10%,rgba(255,196,86,.16),transparent 55%),radial-gradient(ellipse at 85% 110%,rgba(49,213,139,.14),transparent 55%),#07120c}
+.maintenance-view.hidden{display:none}
+.maintenance-card{width:min(560px,100%);padding:36px 32px 30px;border:1px solid rgba(255,196,86,.35);border-radius:26px;background:linear-gradient(160deg,rgba(255,196,86,.07),rgba(231,250,238,.03));text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.maintenance-hero-icon{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 16px;border-radius:22px;background:rgba(255,196,86,.15);color:#ffc456}
+.maintenance-hero-icon svg{width:38px;height:38px}
+.maintenance-eyebrow{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.18em;color:#ffc456}
+.maintenance-card h1{margin:0 0 12px;font-size:32px;line-height:1.15}
+.maintenance-card h1 span{color:#ffc456}
+.maintenance-lead{margin:0 auto 20px;max-width:46ch;color:#c4d8ca;line-height:1.6}
+.maintenance-bot-ok{color:#3ee69a}
+.maintenance-points{display:flex;flex-direction:column;gap:10px;margin:0 0 20px;text-align:left}
+.maintenance-points p{display:flex;gap:11px;margin:0;padding:13px 15px;border:1px solid rgba(151,203,165,.16);border-radius:15px;background:rgba(231,250,238,.03);color:#c4d8ca;line-height:1.5}
+.maintenance-point-icon{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px}
+.maintenance-point-icon svg{width:16px;height:16px}
+.maintenance-point-icon.is-ok{background:rgba(62,230,154,.15);color:#3ee69a}
+.maintenance-point-icon.is-work{background:rgba(255,196,86,.15);color:#ffc456}
+.maintenance-status{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 22px;color:#9db8a8;font-size:13.5px}
+.maintenance-status-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#ffc456;animation:maintenance-pulse 1.6s ease-in-out infinite}
+@keyframes maintenance-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+.maintenance-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.maintenance-owner{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 22px}
+.maintenance-owner svg{width:19px;height:19px}
+.maintenance-actions .button-secondary{min-height:50px;padding:0 22px}
+html[data-theme="light"] .maintenance-switch-copy small,html[data-theme="light"] .maintenance-stat small,html[data-theme="light"] .maintenance-user-identity small{color:#476354}
+html[data-theme="light"] .maintenance-view{background:radial-gradient(ellipse at 50% -10%,rgba(255,196,86,.25),transparent 55%),radial-gradient(ellipse at 85% 110%,rgba(49,213,139,.18),transparent 55%),#f2f8f3}
+html[data-theme="light"] .maintenance-card{background:linear-gradient(160deg,#fff8ea,#ffffff)}
+html[data-theme="light"] .maintenance-lead,html[data-theme="light"] .maintenance-points p{color:#33473a}
+html[data-theme="light"] .maintenance-status{color:#5d7265}
+@media(max-width:760px){
+  .maintenance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .maintenance-switch-card{flex-wrap:wrap;padding:16px}
+  .maintenance-toggle{width:100%;justify-content:center}
+  .maintenance-user-row{flex-wrap:wrap}
+  .maintenance-user-chips{width:100%;justify-content:flex-start;padding-left:50px}
+  .maintenance-card{padding:28px 20px 24px;border-radius:22px}
+  .maintenance-card h1{font-size:26px}
+  .maintenance-actions{flex-direction:column}
+  .maintenance-actions .button{width:100%;justify-content:center}
+}
