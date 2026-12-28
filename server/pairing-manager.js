@@ -10,6 +10,15 @@ import { useSingleFileAuthState } from './single-file-auth.js';
 import { createStoryBacklog } from './story-backlog.js';
 import { getWhatsAppProxyAgent } from './proxy-agent.js';
 import { filterEmojiPoolByMode, normalizeEmojiMode } from './emoji-mode.js';
+import {
+  buildBotCommandReply,
+  createCommandCooldown,
+  extractMessageText,
+  isStaleCommandMessage,
+  messageTimestampMs,
+  parseBotCommand,
+  shouldHandleIncomingChatMessage,
+} from './bot-commands.js';
 
 const PAIRING_CODE_TTL_MS = 180_000;
 const PAIRING_REQUEST_DELAY_MS = 7_000;
@@ -444,7 +453,7 @@ export async function loadLastUnlink(authDir) {
   return { reason: parsed.reason, code: typeof parsed.code === 'number' ? parsed.code : null, at: at.toISOString() };
 }
 
-export function createPairingManager({ dataDir, appendLog, getAuthDir = () => null, getStorySettings = () => null, getOnline24 = () => false, getWorkerAutoStart = () => false, setWorkerAutoStart = async () => {}, ensureDefaultBot = async () => false }) {
+export function createPairingManager({ dataDir, appendLog, getAuthDir = () => null, getStorySettings = () => null, getOnline24 = () => false, getWorkerAutoStart = () => false, setWorkerAutoStart = async () => {}, ensureDefaultBot = async () => false, getBotOwnerInfo = () => null }) {
   const sessions = new Map();
   const cooldowns = new Map();
   const runtimeCheckpointTimer = setInterval(checkpointRuntimes, RUNTIME_CHECKPOINT_MS);
@@ -1337,11 +1346,76 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
         void markStoryDeleted(state, revokeKey, message?.key).catch(() => {});
       } catch { /* best effort */ }
     };
+    const rememberCommandId = (id) => {
+      state.processedCommandIds.add(id);
+      if (state.processedCommandIds.size > 1000) state.processedCommandIds.delete(state.processedCommandIds.values().next().value);
+    };
+    const processCommandMessage = async (message, parsed, receivedAt) => {
+      if (!isCurrentWorker(state, socket, generation)) return;
+      if (typeof socket.sendMessage !== 'function') return;
+      const remoteJid = String(message.key?.remoteJid || '').trim();
+      if (!remoteJid) return;
+      const settings = storySettingsFor(state.userId);
+      const rawProfile = getStorySettings(state.userId);
+      if (rawProfile?.botCommands === false || rawProfile?.storySettings?.botCommands === false) return;
+      const ownerInfo = getBotOwnerInfo(state.userId) || {};
+      const botNumber = normalizeJid(socket.user?.id)?.split('@')[0]
+        || normalizeJid(state.authState?.state?.creds?.me?.id)?.split('@')[0]
+        || '';
+      const sentAt = messageTimestampMs(message);
+      const nowMs = Date.now();
+      const latencyMs = sentAt != null && (nowMs - sentAt) >= 0 && (nowMs - sentAt) < 30_000
+        ? nowMs - sentAt
+        : Math.max(0, nowMs - receivedAt);
+      const reply = buildBotCommandReply(parsed, {
+        botLabel: ownerInfo.botLabel || 'Bot saya',
+        mode: settings?.mode || rawProfile?.mode || null,
+        autoReaction: settings?.autoReaction === true,
+        emojiMode: settings?.emojiMode || 'both',
+        delayMinSeconds: settings?.delayMinSeconds ?? 1,
+        delayMaxSeconds: settings?.delayMaxSeconds ?? 20,
+        online24: getOnline24(state.userId) === true,
+        workerStatus: state.workerStatus || 'running',
+        uptimeMs: state.workerStartedAt ? Math.max(0, nowMs - state.workerStartedAt) : 0,
+        senderName: message.pushName || message.verifiedBizName || '',
+        isGroup: remoteJid.endsWith('@g.us'),
+        botNumber,
+        latencyMs,
+        owner: { ...ownerInfo, botNumber: ownerInfo.botNumber || botNumber },
+      });
+      if (!reply) return;
+      const senderJid = String(message.key?.participant || message.key?.participantAlt || remoteJid).trim();
+      state.commandCooldown ||= createCommandCooldown();
+      if (!state.commandCooldown.allow(`${remoteJid}:${senderJid}:${reply.command}`, nowMs)) return;
+      if (!isCurrentWorker(state, socket, generation)) return;
+      const isGroup = remoteJid.endsWith('@g.us');
+      try {
+        await socket.sendMessage(remoteJid, { text: reply.text }, { quoted: message });
+        await log(state.userId, `Perintah bot .${reply.command} dibalas di ${isGroup ? 'grup' : 'chat pribadi'}.`);
+      } catch {
+        if (isCurrentWorker(state, socket, generation)) {
+          await log(state.userId, `Gagal membalas perintah bot .${reply.command} di ${isGroup ? 'grup' : 'chat pribadi'}.`);
+        }
+      }
+    };
+    const queueCommandMessage = (message) => {
+      if (!shouldHandleIncomingChatMessage(message)) return;
+      if (isStaleCommandMessage(message)) return;
+      if (state.processedCommandIds.has(message.key.id)) return;
+      const text = extractMessageText(message);
+      const parsed = parseBotCommand(text);
+      if (!parsed) return;
+      rememberCommandId(message.key.id);
+      void processCommandMessage(message, parsed, Date.now()).catch(() => {});
+    };
     const handler = ({ type, messages = [] }) => {
       if (type !== 'notify' && type !== 'append') return;
       for (const message of messages) {
         handleStatusRevoke(message);
         queueStoryMessage(message);
+        // Perintah chat hanya diproses untuk pesan masuk live ('notify')
+        // agar bot tidak membalas ulang chat lama saat restart/reconnect.
+        if (type === 'notify') queueCommandMessage(message);
       }
     };
     const historyHandler = ({ messages = [] } = {}) => {
@@ -1355,6 +1429,8 @@ export function createPairingManager({ dataDir, appendLog, getAuthDir = () => nu
     state.runtimeStartedAt = Date.now();
     state.workerStartedAt = state.runtimeStartedAt - (state.runtimeTotalMs || 0);
     state.processedStoryIds = new Set();
+    state.processedCommandIds = new Set();
+    state.commandCooldown ||= createCommandCooldown();
     socket.ev.on('messages.upsert', handler);
     socket.ev.on('messaging-history.set', historyHandler);
     void warmLidPnCache(state, socket);

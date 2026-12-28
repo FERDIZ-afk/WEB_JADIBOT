@@ -1802,6 +1802,25 @@ const pairingManager = createPairingManager({
       if (bot) bot.autoStart = enabled === true;
     });
   },
+  getBotOwnerInfo: (userId) => {
+    const bot = botForUser(userId);
+    const botOwner = store.users.find((item) => item.id === userId) || null;
+    const mainAdmin = store.users.find((item) => isMainAdmin(item)) || null;
+    const whatsappDigits = String(process.env.BOT_OWNER_WHATSAPP || '6289688206739').replace(/\D/g, '');
+    return {
+      botLabel: bot?.label || 'Bot saya',
+      botOwnerName: botOwner?.displayName || botOwner?.username || 'Pemilik Bot',
+      botOwnerUsername: botOwner?.username || '',
+      botOwnerRole: botOwner?.role === 'admin' ? (isMainAdmin(botOwner) ? 'Admin Utama' : 'Admin') : 'Member',
+      adminName: mainAdmin?.displayName || process.env.BOOTSTRAP_ADMIN_NAME || 'Admin Bot',
+      adminUsername: mainAdmin?.username || process.env.BOOTSTRAP_ADMIN_USERNAME || '',
+      developerName: String(process.env.BOT_OWNER_NAME || 'Comperid Bang Wily').trim(),
+      whatsappNumber: whatsappDigits,
+      whatsappUrl: whatsappDigits ? `https://wa.me/${whatsappDigits}` : '',
+      telegramUrl: String(process.env.BOT_OWNER_TELEGRAM || 'https://t.me/Wilykun1994').trim(),
+      facebookUrl: String(process.env.BOT_OWNER_FACEBOOK || 'https://www.facebook.com/wily.kun.1/').trim(),
+    };
+  },
 });
 
 const ACCOUNT_FOLDER_PATTERN = /^[a-z0-9][a-z0-9._-]{2,23}$/;
