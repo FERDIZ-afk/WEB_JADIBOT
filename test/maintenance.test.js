@@ -147,3 +147,11 @@ test('daftar Maintenance realtime: online paling atas, lalu bot berjalan, label 
   assert.ok(css.includes('html[data-theme="light"] .maintenance-role.is-main-admin{color:#0277bd}'), 'Admin Utama terbaca di tema terang');
   assert.ok(css.includes('html[data-theme="light"] .maintenance-role.is-admin{color:#15803d}'), 'Admin terbaca di tema terang');
 });
+
+test('popup user di daftar Maintenance: foto/nama membuka popup yang sama, role langsung berubah', () => {
+  const js = readFileSync(path.join(sourceRoot, 'public/app.js'), 'utf8');
+  assert.ok(js.includes('attachUserPopup(avatar, user);\n    attachUserPopup(identity, user);'), 'foto dan nama baris Maintenance memasang popup user');
+  assert.ok(js.includes('maintenanceUsersCache = maintenanceUsersCache.map((item) => ('), 'perubahan role menyegarkan cache daftar Maintenance');
+  assert.ok(js.includes("if (activeWorkspacePage === 'maintenance') void loadMaintenanceAdmin();"), 'statistik Maintenance ikut menyegar sesudah ubah role');
+  assert.ok(js.includes("if (menu.parentElement !== document.body) document.body.append(menu);"), 'popup tinggal di body supaya penyegaran realtime tidak menutupnya');
+});

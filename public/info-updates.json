@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-28T15.24:00+07:00",
+  "updatedAt": "2026-12-28T16.30:00+07:00",
   "updates": [
+    {
+      "day": "Senin, 28 Des 2026",
+      "time": "16.30 WIB",
+      "title": "Popup user kini muncul juga di daftar Maintenance",
+      "tag": "Perbaikan",
+      "description": "Mengetuk foto atau nama user di daftar halaman Maintenance sebelumnya tidak memunculkan apa-apa. Kini popup yang sama seperti di Obrolan, Aktivitas Akun, List Pengguna, dan Rank Bot muncul di sana: Chat Private untuk admin yang membuka halaman itu, dan khusus Admin Utama ada tombol Jadikan Admin / Turunkan jadi Member dengan konfirmasi, notifikasi ke user yang diubah, dan label role di daftar langsung berubah realtime tanpa reload. Popup tidak tertutup sendiri oleh penyegaran daftar tiap 3 detik, dan urutan user online paling atas tetap akurat."
+    },
     {
       "day": "Senin, 28 Des 2026",
       "time": "15.24 WIB",

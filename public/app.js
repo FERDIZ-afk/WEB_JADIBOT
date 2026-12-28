@@ -5134,6 +5134,12 @@ function renderMaintenanceUsers() {
     roleLabel.textContent = user.isMainAdmin ? 'Admin Utama' : user.role === 'admin' ? 'Admin' : 'Member';
     handle.append(document.createTextNode(`@${user.username} · `), roleLabel);
     identity.append(name, handle);
+    // Ketuk foto/nama: popup yang sama seperti Obrolan/Aktivitas Akun/
+    // List Pengguna/Rank Bot — Chat Private untuk semua yang bisa membuka
+    // halaman ini, tombol role khusus Admin Utama. Popup tinggal di body,
+    // jadi penyegaran realtime 3 detik tidak menutupnya sendiri.
+    attachUserPopup(avatar, user);
+    attachUserPopup(identity, user);
     const chips = document.createElement('span');
     chips.className = 'maintenance-user-chips';
     const botChip = document.createElement('span');
@@ -7422,6 +7428,14 @@ async function changeChatUserRole(message) {
       item.id === message.userId ? { ...item, role: result.user.role } : item
     ));
     renderRankBot();
+    // Label role di daftar Maintenance langsung berubah tanpa reload;
+    // urutan online-atas tidak berubah karena role bukan penentu urutan.
+    maintenanceUsersCache = maintenanceUsersCache.map((item) => (
+      item.id === message.userId ? { ...item, role: result.user.role } : item
+    ));
+    maintenanceRenderSignature = '';
+    renderMaintenanceUsers();
+    if (activeWorkspacePage === 'maintenance') void loadMaintenanceAdmin();
   } catch (error) {
     showToast(error.message || 'Peran belum diubah.');
   }
@@ -7489,8 +7503,8 @@ function toggleChatAvatarMenu(message, anchor) {
   menu.style.top = `${Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - (canChangeRole ? 158 : 110)))}px`;
 }
 // Pasang popup user (Chat Private + khusus Admin Utama tombol role) ke
-// foto/nama baris user di Aktivitas Akun dan List Pengguna. Baris akun
-// sendiri tidak diberi popup.
+// foto/nama baris user di Aktivitas Akun, List Pengguna, Rank Bot, dan
+// Maintenance. Baris akun sendiri tidak diberi popup.
 function attachUserPopup(element, user) {
   if (!element || !user?.id || String(user.id) === String(currentUser?.id)) return;
   element.classList.add('user-popup-tappable');
